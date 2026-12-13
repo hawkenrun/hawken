@@ -259,7 +259,7 @@ footer{background:var(--lime);padding:34px 4vw 22px;display:grid;grid-template-c
       <svg width="30" height="22" viewBox="0 0 30 22" aria-hidden="true"><circle cx="4" cy="17" r="3.6" fill="currentColor"/><path d="M10.5 18.5 16.8 5.2 25.5 18.5" fill="none" stroke="currentColor" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       hawken
     </a>
-    <div class="nav-links"><a href="#stats">What it tracks</a><a href="#loop">How it reads</a><a href="#read">Run it</a></div>
+    <div class="nav-links"><a href="#stats">What it tracks</a><a href="#loop">How it reads</a><a href="#read">Run it</a><a data-link="github" href="#" hidden>GitHub</a></div>
     <a class="btn" href="#cta">Scan a repo</a>
   </nav>
 
@@ -403,7 +403,7 @@ footer{background:var(--lime);padding:34px 4vw 22px;display:grid;grid-template-c
   <div class="run">
     <div>
       <h3>On your machine</h3>
-      <p class="sub">Python 3.9 or newer, nothing else to install or vet.</p>
+      <p class="sub">Python 3.9 or newer, nothing else to install or vet. <a data-link="pypi" href="#" hidden style="color:var(--lime);text-decoration:underline">On PyPI</a></p>
 <pre><span class="c"># install</span>
 pip install hawken
 
@@ -418,7 +418,7 @@ hawken ./plugin --sarif</pre>
     </div>
     <div>
       <h3>On every pull request</h3>
-      <p class="sub">Findings land as notes on the exact line of the pull request.</p>
+      <p class="sub">Findings land as notes on the exact line of the pull request. <a data-link="github" href="#" hidden style="color:var(--lime);text-decoration:underline">Source on GitHub</a></p>
 <pre><span class="c"># .github/workflows/hawken.yml</span>
 on: [pull_request]
 jobs:
@@ -470,7 +470,7 @@ jobs:
     </svg>
   </div>
   <nav class="f-links" aria-label="Footer">
-    <a href="#loop">How it reads</a><a href="#read">Capabilities</a><a href="#read">CLI</a><a href="#cta">Scan a repo</a>
+    <a href="#loop">How it reads</a><a href="#read">Capabilities</a><a data-link="github" href="#" hidden>GitHub</a><a data-link="pypi" href="#" hidden>PyPI</a><a href="#cta">Scan a repo</a>
   </nav>
   <div class="f-social">
     <a data-link="x" href="#" aria-label="Hawken on X" hidden><svg viewBox="0 0 24 24" fill="#111"><path d="M17.8 2h3.4l-7.4 8.5L22.5 22h-6.8l-5.3-7-6.1 7H.9l7.9-9.1L.5 2h7l4.8 6.4L17.8 2Zm-1.2 18h1.9L6.5 3.9H4.5L16.6 20Z"/></svg></a>

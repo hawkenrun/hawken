@@ -2,6 +2,7 @@
 window.HAWKEN = {
   ca: "",
   x: "",
-  github: "",
+  github: "https://github.com/hawkenrun/hawken",
+  pypi: "https://pypi.org/project/hawken/",
   pons: (ca) => `https://www.ponsfamily.com/launchpad/${ca}`,
 };
