@@ -213,8 +213,6 @@ def _collect_text_files(directory: Path) -> list[Path]:
             continue
         if any(part in SKIP_DIRS for part in p.relative_to(directory).parts):
             continue
-        if _LICENSE_RE.search(p.name):
-            continue
         if p.suffix.lower() not in TEXT_SUFFIXES:
             continue
         try:

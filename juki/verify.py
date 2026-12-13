@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .capabilities import IMPLIES, RULES
 from .egress import _FENCE, _PROSE_FENCE_TAGS, EgressFinding, scan_text
-from .pack import Pack, Skill
+from .pack import _LICENSE_RE, Pack, Skill
 
 
 @dataclass(frozen=True)
@@ -95,13 +95,17 @@ def _scan_skill(skill: Skill) -> tuple[list[Evidence], list[EgressFinding]]:
     found: list[Evidence] = []
     egress: list[EgressFinding] = []
     for path in skill.files:
+        # Aeon packs are judged exactly as upstream juki judges them. The noise
+        # filters below only apply to the formats added on top.
+        if not aeon and _LICENSE_RE.search(path.name):
+            continue
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        is_md = path.suffix.lower() == ".md"
+        is_md = path.suffix.lower() == ".md" and not aeon
         # package metadata lists homepages and registries, not calls
-        meta = path.name.lower() in _META_FILES
+        meta = not aeon and path.name.lower() in _META_FILES
         fences: list[bool] = []
         for line_no, line in enumerate(text.splitlines(), start=1):
             if is_md:
@@ -121,7 +125,7 @@ def _scan_skill(skill: Skill) -> tuple[list[Evidence], list[EgressFinding]]:
             if not line.strip():
                 continue
             for rule in RULES:
-                if rule.label.startswith("literal http") and (prose or meta or _inert_url_line(line)):
+                if not aeon and rule.label.startswith("literal http") and (prose or meta or _inert_url_line(line)):
                     continue
                 if not aeon and rule.label.lower().startswith("aeon"):
                     continue

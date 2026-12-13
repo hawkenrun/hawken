@@ -192,7 +192,10 @@ def has_claude_skills(root: Path) -> bool:
     fms = [frontmatter(d / "SKILL.md") for d in dirs]
     if any("allowed-tools" in fm for fm in fms) or any(d.parent.parent.name == ".claude" for d in dirs):
         return True
-    return not any("capabilities" in fm for fm in fms) and any("name" in fm or "description" in fm for fm in fms)
+    # Aeon markers keep a pack on the Aeon path, as upstream juki reads it.
+    if (root / "aeon").is_dir() or any(k in fm for fm in fms for k in ("capabilities", "category", "var", "schedule")):
+        return False
+    return any("name" in fm or "description" in fm for fm in fms)
 
 
 def mcp_config_notes(path: Path) -> list[str]:
