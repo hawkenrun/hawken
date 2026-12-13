@@ -1,4 +1,4 @@
-<p align="center"><img src="web/logo.svg" width="72" alt="Hawken"></p>
+<p align="center"><img src="web/logo-mark.png" width="64" alt="Hawken"></p>
 
 <h1 align="center">Hawken</h1>
 
