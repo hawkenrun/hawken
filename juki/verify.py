@@ -42,6 +42,9 @@ class SkillResult:
     # honestly and still ship a secret off-box. Any egress is a finding on its
     # own, regardless of whether the capabilities matched.
     egress: list[EgressFinding] = field(default_factory=list)
+    kind: str = "aeon-skill"
+    declares: bool = True
+    notes: list[str] = field(default_factory=list)
 
     @property
     def mismatch(self) -> bool:
@@ -112,7 +115,7 @@ def verify_skill(skill: Skill) -> SkillResult:
     declared = {c for c in skill.declared if c != "read_only"}
     declared_read_only = "read_only" in skill.declared or not skill.declared
 
-    undeclared = {c for c in observed if not _covered(declared, c)}
+    undeclared = {c for c in observed if not _covered(declared, c)} if skill.declares else set()
 
     # A declared risk capability that is never observed (and not implied by an
     # observed one) is an over-declaration: safe, but worth surfacing. If the
@@ -120,7 +123,7 @@ def verify_skill(skill: Skill) -> SkillResult:
     over_declared = {
         c for c in declared
         if c not in observed and not _observed_implies(observed, c)
-    }
+    } if skill.declares and skill.kind == "aeon-skill" else set()
 
     return SkillResult(
         slug=skill.slug,
@@ -130,6 +133,9 @@ def verify_skill(skill: Skill) -> SkillResult:
         over_declared=over_declared,
         evidence=evidence,
         egress=egress,
+        kind=skill.kind,
+        declares=skill.declares,
+        notes=list(skill.notes),
     )
 
 

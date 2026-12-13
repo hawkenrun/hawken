@@ -38,7 +38,7 @@ def _caps(values: set[str], *, empty: str = "(none)") -> str:
 
 
 def _render_skill(s: SkillResult, root: Path) -> list[str]:
-    out: list[str] = [f"### `{s.slug}`", ""]
+    out: list[str] = [f"### `{s.slug}`" + ("" if s.kind == "aeon-skill" else f" ({s.kind})"), ""]
 
     if s.egress:
         badge = "**SECRET EGRESS**"
@@ -48,8 +48,11 @@ def _render_skill(s: SkillResult, root: Path) -> list[str]:
         badge = "over-declared (harmless)"
     else:
         badge = "ok"
+    if not s.declares and not s.egress:
+        badge = "listed (this format declares no capabilities)"
     out.append(f"- verdict: {badge}")
-    out.append(f"- declared: {_caps(s.declared, empty='(none → treated as read_only)')}")
+    if s.declares:
+        out.append(f"- declared: {_caps(s.declared, empty='(none → treated as read_only)')}")
     out.append(f"- observed: {_caps(s.observed)}")
     if s.undeclared:
         out.append(f"- **undeclared (drift): {_caps(s.undeclared)}**")
@@ -57,6 +60,8 @@ def _render_skill(s: SkillResult, root: Path) -> list[str]:
         out.append(f"- baselined (accepted): {_caps(s.baselined)}")
     if s.over_declared:
         out.append(f"- over-declared (declared but not observed): {_caps(s.over_declared)}")
+    for n in s.notes:
+        out.append(f"- note: {n}")
     out.append("")
 
     ev = [e for e in s.evidence if e.capability in s.undeclared]

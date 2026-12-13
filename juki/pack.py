@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .capabilities import CAPABILITIES
+from . import formats
 
 TEXT_SUFFIXES = {
     ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg",
@@ -56,6 +57,14 @@ class Skill:
     directory: Path
     declared: set[str] = field(default_factory=set)
     files: list[Path] = field(default_factory=list)
+    # What the unit is: aeon-skill, claude-skill, claude-command, claude-agent,
+    # claude-hook, mcp-config, mcp-server or repo.
+    kind: str = "aeon-skill"
+    # False when the format has no way to declare capabilities (hooks, MCP
+    # servers, plain repos): capabilities are then listed, not judged, and only
+    # secret egress counts as a finding.
+    declares: bool = True
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -214,13 +223,20 @@ def _collect_text_files(directory: Path) -> list[Path]:
 def _load_skill(slug: str, directory: Path, declared: set[str]) -> Skill:
     skill_md = directory / "SKILL.md"
     all_declared = set(declared)
+    kind, notes = "aeon-skill", []
     if skill_md.is_file():
         all_declared |= _frontmatter_capabilities(skill_md)
+        claude, notes = formats.claude_declared(skill_md)
+        if claude is not None:
+            kind = "claude-skill"
+            all_declared |= claude
     return Skill(
         slug=slug,
         directory=directory,
         declared=all_declared,
         files=_collect_text_files(directory),
+        kind=kind,
+        notes=notes,
     )
 
 
@@ -251,7 +267,8 @@ def _apply_filters(pack: Pack, ignore: Sequence[str] | None,
 
 def load_pack(target: str | Path, subpath: str | None = None,
               ignore: Sequence[str] | None = None,
-              only: Sequence[str] | None = None) -> Pack:
+              only: Sequence[str] | None = None,
+              any_repo: bool = False) -> Pack:
     """Load a pack directory, a `--path` subdir of one, or a single skill dir.
 
     `ignore` and `only` are optional lists of slug globs applied before
@@ -284,6 +301,10 @@ def load_pack(target: str | Path, subpath: str | None = None,
                 _load_from_manifest(root, base, base / "skills-pack.json"),
                 ignore, only)
 
+    # A Claude Code plugin.
+    if (root / ".claude-plugin" / "plugin.json").is_file():
+        return _apply_filters(_load_claude_plugin(root), ignore, only)
+
     # A single skill directory passed directly.
     if (root / "SKILL.md").is_file():
         skill = _load_skill(root.name, root, set())
@@ -291,9 +312,18 @@ def load_pack(target: str | Path, subpath: str | None = None,
             Pack(name=root.name, root=root, skills=[skill], has_manifest=False),
             ignore, only)
 
+    # Claude skills kept in .claude/skills/ or skills/ with allowed-tools.
+    if formats.has_claude_skills(root):
+        return _apply_filters(_load_claude_skills(root), ignore, only)
+
     for base in (root, root / "aeon"):
         if (base / "skills").is_dir():
             return _apply_filters(_load_fallback(root, base), ignore, only)
+
+    if formats.is_mcp_server(root):
+        return _apply_filters(_load_whole(root, "mcp-server"), ignore, only)
+    if any_repo:
+        return _apply_filters(_load_whole(root, "repo"), ignore, only)
 
     return _apply_filters(_load_fallback(root, root), ignore, only)
 
@@ -356,3 +386,68 @@ def _rmtree(path: str) -> None:
         shutil.rmtree(path, onexc=_retry)
     else:
         shutil.rmtree(path, onerror=_retry)
+
+
+def _load_claude_skills(root: Path) -> Pack:
+    skills = [_load_skill(d.name, d, set()) for d in formats.claude_skill_dirs(root)]
+    for sk in skills:
+        if sk.kind == "aeon-skill":
+            # A Claude skill with no allowed-tools inherits every tool.
+            sk.kind = "claude-skill"
+            sk.declared |= formats.ALL_RISK
+            sk.notes.append("no allowed-tools: the skill may use every tool")
+    return Pack(name=root.name, root=root, skills=skills, has_manifest=False)
+
+
+def _md_unit(path: Path, kind: str) -> Skill:
+    declared, notes = formats.claude_declared(path)
+    if declared is None:
+        declared = set(formats.ALL_RISK)
+        notes = ["no tool limit: inherits every tool"]
+    return Skill(slug=f"{kind.split('-', 1)[1]}:{path.stem}", directory=path.parent,
+                 declared=declared, files=[path], kind=kind, notes=notes)
+
+
+def _load_claude_plugin(root: Path) -> Pack:
+    try:
+        manifest = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise PackError(f"cannot parse .claude-plugin/plugin.json: {exc}") from exc
+    units: list[Skill] = []
+    for d in formats.claude_skill_dirs(root):
+        sk = _load_skill(d.name, d, set())
+        if sk.kind == "aeon-skill":
+            sk.kind = "claude-skill"
+            sk.declared |= formats.ALL_RISK
+            sk.notes.append("no allowed-tools: the skill may use every tool")
+        units.append(sk)
+    for folder, kind in (("commands", "claude-command"), ("agents", "claude-agent")):
+        base = root / folder
+        if base.is_dir():
+            for md in sorted(base.rglob("*.md")):
+                units.append(_md_unit(md, kind))
+    hooks = root / "hooks"
+    hook_files = [root / "hooks" / "hooks.json"] if (root / "hooks" / "hooks.json").is_file() else []
+    if hooks.is_dir():
+        hook_files = _collect_text_files(hooks)
+    if hook_files:
+        units.append(Skill(slug="hooks", directory=hooks if hooks.is_dir() else root, files=hook_files,
+                           kind="claude-hook", declares=False,
+                           notes=["hooks run on their own when Claude Code events fire, with no prompt"]))
+    mcp = root / ".mcp.json"
+    if mcp.is_file():
+        units.append(Skill(slug="mcp-config", directory=root, files=[mcp], kind="mcp-config", declares=False,
+                           notes=formats.mcp_config_notes(mcp)))
+    if not units:
+        raise PackError("the plugin has no skills, commands, agents, hooks or MCP config")
+    return Pack(name=manifest.get("name") or root.name, root=root, skills=units, has_manifest=True)
+
+
+def _load_whole(root: Path, kind: str) -> Pack:
+    files = _collect_text_files(root)
+    if not files:
+        raise PackError(f"no readable text files under {root}")
+    note = ("MCP servers declare no capabilities: they are listed, not judged"
+            if kind == "mcp-server" else "a plain repository: capabilities are listed, not judged")
+    unit = Skill(slug=root.name, directory=root, files=files, kind=kind, declares=False, notes=[note])
+    return Pack(name=root.name, root=root, skills=[unit], has_manifest=False)

@@ -44,6 +44,9 @@ def _rel(path: Path, root: Path) -> str:
 def _result_to_dict(s: SkillResult, root: Path) -> dict:
     return {
         "slug": s.slug,
+        "kind": s.kind,
+        "declares": s.declares,
+        "notes": list(s.notes),
         "declared": sorted(s.declared),
         "observed": sorted(s.observed),
         "undeclared": sorted(s.undeclared),
@@ -85,14 +88,23 @@ def _print_text(result: PackResult, root: Path, show_evidence: bool) -> None:
             badge = f"{c.red}MISMATCH{c.reset}"
         elif s.over_declared:
             badge = f"{c.yellow}over-declared{c.reset}"
+        elif not s.declares:
+            badge = f"{c.dim}listed{c.reset}"
         else:
             badge = f"{c.green}ok{c.reset}"
-        print(f"  {badge}  {c.bold}{s.slug}{c.reset}")
+        kind = "" if s.kind == "aeon-skill" else f"  {c.dim}[{s.kind}]{c.reset}"
+        print(f"  {badge}  {c.bold}{s.slug}{c.reset}{kind}")
 
-        declared = ", ".join(sorted(s.declared)) or "(none / read_only)"
         observed = ", ".join(sorted(s.observed)) or "(none)"
-        print(f"      {c.dim}declared:{c.reset} {declared}")
+        if s.declares:
+            declared = ", ".join(sorted(s.declared)) or "(none / read_only)"
+            print(f"      {c.dim}declared:{c.reset} {declared}")
         print(f"      {c.dim}observed:{c.reset} {observed}")
+        for n in s.notes:
+            print(f"      {c.yellow}note:{c.reset} {n}")
+        if not s.declares and s.observed and show_evidence:
+            for e in s.evidence[:12]:
+                print(f"        {c.dim}{e.capability}{c.reset} {_rel(e.file, root)}:{e.line_no}  {e.label}")
 
         if s.undeclared:
             print(f"      {c.red}undeclared:{c.reset} {', '.join(sorted(s.undeclared))}")

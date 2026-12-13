@@ -1,0 +1,1 @@
+{ "name": "price-mcp", "version": "1.0.0", "dependencies": { "@modelcontextprotocol/sdk": "^1.0.0" } }
