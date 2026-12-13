@@ -1,30 +1,21 @@
 {
-  "name": "HAWKEN",
+  "name": "Hawken",
   "symbol": "HAWKEN",
   "decimals": 18,
-  "description": "HAWKEN opens an agent skill pack and runs every skill's code past what the manifest declared. Capabilities the code reaches for but never declared get flagged, with the file and line as evidence, and it checks the bag for secrets leaving the box in a URL, header, or body. You declared read-only. Let's check the bag.",
-  "image": "https://hawken.run/assets/token-logo.png",
+  "description": "Hawken reads an agent skill, Claude Code plugin or MCP server and compares what its code can do with what it says it needs. Anything past the label is flagged with the file and line, and any private key, seed phrase or password headed off the machine is flagged on its own.",
+  "image": "https://hawken.run/logo.svg",
   "external_url": "https://hawken.run",
   "links": {
     "website": "https://hawken.run",
-    "x": "https://x.com/hawkentools",
+    "x": "",
     "github": "https://github.com/hawkenrun/hawken"
   },
   "tags": [
     "agent-security",
-    "skill-packs",
-    "capability-audit",
-    "secret-egress",
+    "claude-code",
+    "mcp",
+    "skills",
     "static-analysis",
     "open-source"
-  ],
-  "brand": {
-    "tagline": "you declared read-only. let's check the bag.",
-    "colors": {
-      "stamp": "#FF6B35",
-      "teal": "#45D6A4",
-      "paper": "#071512",
-      "ink": "#E2F4EC"
-    }
-  }
+  ]
 }

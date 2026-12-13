@@ -1,39 +1,92 @@
-# HAWKEN
+<p align="center"><img src="web/logo.svg" width="72" alt="Hawken"></p>
 
-Does an agent skill pack do what it claims?
+<h1 align="center">Hawken</h1>
 
-Aeon skill packs self-declare a `capabilities` list in their manifest —
-`read_only`, `external_api`, `writes_external_host`, `onchain_writes`,
-`agent_messaging`, `sends_notifications`. The installer surfaces that list, but
-nothing checks it against the code. A pack can declare `read_only` and still
-POST data to an external host or sign an on-chain transaction.
+<p align="center">See what an agent skill, Claude Code plugin or MCP server does before you install it.</p>
 
-`hawken` reads a skill pack, detects what each skill *actually* does, and
-compares that to what the manifest *claims*. When the code reaches past the
-declared blast radius, it reports a **MISMATCH** with the file and line as
-evidence.
+<p align="center"><a href="https://hawken.run">hawken.run</a> · <a href="#install">Install</a> · <a href="#github-action">GitHub Action</a> · <a href="#attestations--a-verdict-anyone-can-recheck">Attestations</a></p>
+
+---
+
+A skill tells your agent what it needs. Nothing checks that against the code it
+ships. A skill can say it only reads files and still post your data to a server,
+or say it calls an API and also sign transactions.
+
+Hawken reads every file in a repository as text (it never runs anything), works
+out what the code is capable of, and compares that with what the package
+declares. When the code reaches past its label it reports **Doesn't match**
+with the file and line. When a private key, seed phrase or password is placed
+into an outbound call it reports **Secret egress**, whatever was declared.
+
+Paste a GitHub link at **[hawken.run](https://hawken.run)**, or run it locally:
+
+```bash
+pip install hawken
+hawken github.com/owner/plugin --evidence
+```
+
+## What it reads
+
+| Format | What it declares | What Hawken checks |
+|---|---|---|
+| Claude Code plugin (`.claude-plugin/plugin.json`) | `allowed-tools` / `tools` in skills, commands and agents | Every skill, command and agent; hooks that run on events; each server in `.mcp.json` and where it comes from (`npx -y`, `uvx`, Docker, a remote URL) |
+| Claude skill (`SKILL.md`) | `allowed-tools`, or every tool when it is missing | The skill file and every script beside it |
+| Aeon skill pack (`skills-pack.json`) | `capabilities` in the manifest and frontmatter | Each skill, with the Aeon verdict rules |
+| MCP server | Nothing: MCP servers declare no capabilities | What the server can reach, listed, and any secret it sends off the machine |
+| Any repository | Nothing | The same list, so every link gets an answer |
+
+`allowed-tools` maps onto the capabilities below: `Read`, `Grep` and `Glob` are
+read-only, `WebFetch` and `WebSearch` call the internet, `Bash(curl:*)` sends
+data, `Bash(cast send:*)` signs transactions, and an unrestricted `Bash` is
+noted as "any shell command is allowed".
 
 ## What it checks
 
-For every skill in a pack it derives an **observed** capability set from the
-skill's files and compares it to the **declared** set from the manifest (or the
-`SKILL.md` frontmatter). A skill is a mismatch when it does something riskier
-than it declared — not when it declares more than it uses (declaring extra
-blast radius is the safe direction).
-
 | Capability | Detected from |
 |---|---|
+| `read_only` | none of the below observed |
 | `external_api` | any outbound HTTP call (`curl`, `wget`, `fetch`, `requests`, …) |
 | `writes_external_host` | a write request or upload (`curl -X POST`, `--data`, `-F`, `requests.post`, …) |
 | `onchain_writes` | signing or sending a transaction (`sendTransaction`, `writeContract`, `cast send`, a wallet client, …) |
 | `agent_messaging` | messaging another agent (A2A endpoints, agent-to-agent send) |
 | `sends_notifications` | Telegram / Discord / Slack / email / webhook sends |
-| `read_only` | none of the above observed |
 
-Detection is static text triage, not a sandbox: it reports what the code is
-*capable of*, with evidence, for a human to judge.
+A unit **doesn't match** when it does something riskier than it declared. Declaring
+more than it uses is the safe direction: it is noted as *over-declared*, never
+failed. Hooks, MCP servers and plain repositories declare nothing, so their
+capabilities are listed rather than judged, and only secret egress counts there.
 
-## Secret egress — checking the bag
+Detection is static text triage, not a sandbox. Outside Aeon packs Hawken skips
+what never runs: links in Markdown prose and code comments, schema and namespace
+URLs, package metadata, license texts and test files.
+
+## What a run looks like
+
+```
+$ hawken tests/fixtures/claude-plugin --evidence   # shortened
+demo-plugin  (6 skills)
+
+  SECRET EGRESS  hooks  [claude-hook]
+      observed: external_api, onchain_writes
+      note: hooks run on their own when Claude Code events fire, with no prompt
+      secret egress: a secret value is sent off-box (url)
+        url hooks/start.sh:2  secret: $WALLET_PRIVATE_KEY
+
+  MISMATCH  notes-reader  [claude-skill]
+      declared: read_only
+      observed: external_api, writes_external_host
+      undeclared: external_api, writes_external_host
+        writes_external_host skills/notes-reader/SKILL.md:9  HTTP write method (curl)
+
+  listed  mcp-config  [mcp-config]
+      note: server 'files' downloads and runs the npm package @example/files-mcp when enabled
+
+  ok  web-helper  [claude-skill]
+      declared: external_api
+      observed: external_api
+```
+
+## Secret egress
 
 The capability check answers *whether* a skill reaches the network and whether
 it declared that. It does not answer the more dangerous question: **what
@@ -406,13 +459,24 @@ with use; with the fee at zero the utility is pure hold-to-use and costs only
 gas. No staking, no custody, no treasury — the owner can change the threshold
 and fee and hand off ownership, but can never move a user's funds or mint.
 
-> Status: the registry contract is written and reviewable but **not yet
-> deployed**. The CLI emits attestations today; publishing them on-chain lands
-> once the contract is audited and deployed. Nothing here claims a live
-> deployment it does not have.
+> Status: the registry contract is written and tested but **not yet
+> deployed**. It goes live on Robinhood Chain together with $HAWKEN. The CLI and
+> the website emit attestations today.
 
-## Status
 
-Early. The detection patterns and the capability taxonomy track Aeon's
-`docs/CAPABILITIES.md`. Evidence lines are shown so a maintainer can confirm or
-dispute each finding before anything is published.
+## Run the website yourself
+
+The scanner behind hawken.run is in `server/` and uses only the Python standard
+library: paste a GitHub link (optionally `/tree/<branch>/<folder>`), it makes a
+shallow clone with size, time and file caps, scans it and serves a report page.
+
+```bash
+python -m server.app          # http://127.0.0.1:8500
+PORT=8500 DB=/var/lib/hawken/scans.db WORKERS=2 PER_IP_HOUR=12 python -m server.app
+```
+
+## License
+
+MIT. Hawken started from [juki](https://github.com/jukitools/juki) 1.1.0 (MIT),
+whose notice is kept in [LICENSE](LICENSE); Aeon pack verdicts and verdict
+digests stay identical to juki's.

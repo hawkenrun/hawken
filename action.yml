@@ -1,7 +1,7 @@
 name: hawken
 description: >-
-  Verify what an Aeon skill pack claims against what it does, and annotate any
-  drift or secret egress inline on the pull request.
+  Check what an agent skill, Claude Code plugin or MCP server claims against
+  what its code does, and annotate any drift or secret egress on the pull request.
 author: hawken
 branding:
   icon: shield
