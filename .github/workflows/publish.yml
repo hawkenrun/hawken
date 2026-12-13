@@ -3,8 +3,8 @@ name: publish
 # Build the distribution on every push, and publish to PyPI when a version tag
 # (v1.2.3) is pushed. Publishing uses PyPI Trusted Publishing (OIDC): no API
 # token is stored in the repo. Configure the trusted publisher once at
-# https://pypi.org/manage/project/juki/settings/publishing/ with:
-#   owner: jukitools   repo: juki   workflow: publish.yml   environment: pypi
+# https://pypi.org/manage/project/hawken/settings/publishing/ with:
+#   owner: hawkentools   repo: hawken   workflow: publish.yml   environment: pypi
 
 on:
   push:

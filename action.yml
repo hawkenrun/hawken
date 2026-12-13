@@ -1,8 +1,8 @@
-name: juki
+name: hawken
 description: >-
   Verify what an Aeon skill pack claims against what it does, and annotate any
   drift or secret egress inline on the pull request.
-author: juki
+author: hawken
 branding:
   icon: shield
   color: green
@@ -47,21 +47,21 @@ inputs:
     required: false
     default: ""
   baseline:
-    description: Path to a juki baseline file (passed as --baseline).
+    description: Path to a hawken baseline file (passed as --baseline).
     required: false
     default: ""
   config:
-    description: Path to a .juki.json config file (passed as --config).
+    description: Path to a .hawken.json config file (passed as --config).
     required: false
     default: ""
   no-config:
-    description: Ignore any discovered .juki.json (passed as --no-config). "true" or "false".
+    description: Ignore any discovered .hawken.json (passed as --no-config). "true" or "false".
     required: false
     default: "false"
   output-file:
     description: >-
       If set, the formatted report is also written to this path (handy for
-      SARIF upload: set format=sarif and output-file=juki.sarif).
+      SARIF upload: set format=sarif and output-file=hawken.sarif).
     required: false
     default: ""
   python-version:
@@ -77,75 +77,75 @@ runs:
       with:
         python-version: ${{ inputs.python-version }}
 
-    - name: Run juki
+    - name: Run hawken
       shell: bash
       env:
-        JUKI_TARGET: ${{ inputs.target }}
-        JUKI_PATH: ${{ inputs.path }}
-        JUKI_FORMAT: ${{ inputs.format }}
-        JUKI_FAIL_ON: ${{ inputs.fail-on }}
-        JUKI_STRICT: ${{ inputs.strict }}
-        JUKI_ONLY: ${{ inputs.only }}
-        JUKI_IGNORE: ${{ inputs.ignore }}
-        JUKI_BASELINE: ${{ inputs.baseline }}
-        JUKI_CONFIG: ${{ inputs.config }}
-        JUKI_NO_CONFIG: ${{ inputs.no-config }}
-        JUKI_OUTPUT_FILE: ${{ inputs.output-file }}
-        # juki is dependency-free and ships its own source, so the action's own
+        HAWKEN_TARGET: ${{ inputs.target }}
+        HAWKEN_PATH: ${{ inputs.path }}
+        HAWKEN_FORMAT: ${{ inputs.format }}
+        HAWKEN_FAIL_ON: ${{ inputs.fail-on }}
+        HAWKEN_STRICT: ${{ inputs.strict }}
+        HAWKEN_ONLY: ${{ inputs.only }}
+        HAWKEN_IGNORE: ${{ inputs.ignore }}
+        HAWKEN_BASELINE: ${{ inputs.baseline }}
+        HAWKEN_CONFIG: ${{ inputs.config }}
+        HAWKEN_NO_CONFIG: ${{ inputs.no-config }}
+        HAWKEN_OUTPUT_FILE: ${{ inputs.output-file }}
+        # hawken is dependency-free and ships its own source, so the action's own
         # checkout is importable directly — no pip install, no PyPI.
-        JUKI_SRC: ${{ github.action_path }}
+        HAWKEN_SRC: ${{ github.action_path }}
       run: |
         set -euo pipefail
 
-        args=("$JUKI_TARGET")
+        args=("$HAWKEN_TARGET")
 
-        if [[ -n "$JUKI_PATH" ]]; then
-          args+=(--path "$JUKI_PATH")
+        if [[ -n "$HAWKEN_PATH" ]]; then
+          args+=(--path "$HAWKEN_PATH")
         fi
 
-        case "$JUKI_FORMAT" in
+        case "$HAWKEN_FORMAT" in
           github) args+=(--github) ;;
           sarif)  args+=(--sarif) ;;
           md)     args+=(--md) ;;
           json)   args+=(--json) ;;
           text|"") ;;
-          *) echo "::error::juki: unknown format '$JUKI_FORMAT' (use github, sarif, md, json, or text)"; exit 2 ;;
+          *) echo "::error::hawken: unknown format '$HAWKEN_FORMAT' (use github, sarif, md, json, or text)"; exit 2 ;;
         esac
 
-        if [[ -n "$JUKI_FAIL_ON" ]]; then
-          args+=(--fail-on "$JUKI_FAIL_ON")
+        if [[ -n "$HAWKEN_FAIL_ON" ]]; then
+          args+=(--fail-on "$HAWKEN_FAIL_ON")
         fi
-        if [[ "$JUKI_STRICT" == "true" ]]; then
+        if [[ "$HAWKEN_STRICT" == "true" ]]; then
           args+=(--strict)
         fi
-        if [[ "$JUKI_NO_CONFIG" == "true" ]]; then
+        if [[ "$HAWKEN_NO_CONFIG" == "true" ]]; then
           args+=(--no-config)
         fi
-        if [[ -n "$JUKI_CONFIG" ]]; then
-          args+=(--config "$JUKI_CONFIG")
+        if [[ -n "$HAWKEN_CONFIG" ]]; then
+          args+=(--config "$HAWKEN_CONFIG")
         fi
-        if [[ -n "$JUKI_BASELINE" ]]; then
-          args+=(--baseline "$JUKI_BASELINE")
+        if [[ -n "$HAWKEN_BASELINE" ]]; then
+          args+=(--baseline "$HAWKEN_BASELINE")
         fi
 
         # Repeatable glob flags, one per non-empty line.
         while IFS= read -r line; do
           [[ -n "$line" ]] && args+=(--only "$line")
-        done <<< "$JUKI_ONLY"
+        done <<< "$HAWKEN_ONLY"
         while IFS= read -r line; do
           [[ -n "$line" ]] && args+=(--ignore "$line")
-        done <<< "$JUKI_IGNORE"
+        done <<< "$HAWKEN_IGNORE"
 
-        export PYTHONPATH="$JUKI_SRC${PYTHONPATH:+:$PYTHONPATH}"
+        export PYTHONPATH="$HAWKEN_SRC${PYTHONPATH:+:$PYTHONPATH}"
 
-        if [[ -n "$JUKI_OUTPUT_FILE" ]]; then
+        if [[ -n "$HAWKEN_OUTPUT_FILE" ]]; then
           # Capture the report to a file while still surfacing it in the log and
-          # preserving juki's exit code through the pipe.
+          # preserving hawken's exit code through the pipe.
           set +e
-          python -m juki "${args[@]}" | tee "$JUKI_OUTPUT_FILE"
+          python -m hawken "${args[@]}" | tee "$HAWKEN_OUTPUT_FILE"
           status=${PIPESTATUS[0]}
           set -e
           exit "$status"
         fi
 
-        python -m juki "${args[@]}"
+        python -m hawken "${args[@]}"

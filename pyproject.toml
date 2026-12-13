@@ -3,13 +3,13 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "juki"
-version = "1.1.0"
-description = "Verify what an Aeon skill pack claims against what it does"
+name = "hawken"
+version = "1.2.0"
+description = "Check what an agent skill, Claude Code plugin or MCP server claims against what its code does"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "juki" }]
+authors = [{ name = "hawken" }]
 keywords = [
     "security",
     "static-analysis",
@@ -37,18 +37,18 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://juki.tools"
-Repository = "https://github.com/jukitools/juki"
-Issues = "https://github.com/jukitools/juki/issues"
+Homepage = "https://hawken.run"
+Repository = "https://github.com/hawkenrun/hawken"
+Issues = "https://github.com/hawkenrun/hawken/issues"
 
 [project.scripts]
-juki = "juki.cli:main"
+hawken = "hawken.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 
 [tool.setuptools.packages.find]
-include = ["juki*"]
+include = ["hawken*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

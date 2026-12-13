@@ -1,9 +1,9 @@
 """Deterministic attestations: turn a verdict into something re-checkable.
 
-A juki verdict is only as trustworthy as the person who ran it. An *attestation*
+A hawken verdict is only as trustworthy as the person who ran it. An *attestation*
 removes that trust: it is a canonical document that anyone can recompute from
 the same pack and compare byte-for-byte. Two people who scan the same pack with
-the same juki version produce the *same* attestation id — so a verdict published
+the same hawken version produce the *same* attestation id — so a verdict published
 by one party can be independently verified by another.
 
 Three digests, each a plain SHA-256 so there are no non-stdlib dependencies:
@@ -13,8 +13,8 @@ Three digests, each a plain SHA-256 so there are no non-stdlib dependencies:
   character in any skill and this changes.
 - ``verdict_digest`` — hashes the canonical findings (declared / observed /
   undeclared / over-declared / secret-egress vectors per skill). Identifies
-  *what juki concluded*. Independent of file ordering or host paths.
-- ``attestation_id`` — hashes ``juki:<version>|<pack_digest>|<verdict_digest>``.
+  *what hawken concluded*. Independent of file ordering or host paths.
+- ``attestation_id`` — hashes ``hawken:<version>|<pack_digest>|<verdict_digest>``.
   The single identifier a registry records on-chain. It binds a specific tool
   version to a specific set of bytes and a specific conclusion.
 
@@ -113,13 +113,13 @@ def verdict_digest(result: PackResult) -> str:
 
 def attestation_id(pack_dig: str, verdict_dig: str, version: str = __version__) -> str:
     """The identifier a registry records: binds tool version to bytes + verdict."""
-    payload = f"juki:{version}|{pack_dig}|{verdict_dig}".encode("utf-8")
+    payload = f"hawken:{version}|{pack_dig}|{verdict_dig}".encode("utf-8")
     return _sha256_hex(payload)
 
 
 @dataclass(frozen=True)
 class Attestation:
-    """A re-checkable statement that juki <version> scanned these bytes and
+    """A re-checkable statement that hawken <version> scanned these bytes and
     reached this verdict. Anyone can recompute it from the same pack."""
 
     version: str
@@ -131,7 +131,7 @@ class Attestation:
     verdict: dict
 
     def call_args(self) -> dict:
-        """The exact arguments for JukiAttestationRegistry.attest(...).
+        """The exact arguments for HawkenRegistry.attest(...).
 
         Digests become ``0x``-prefixed bytes32; the rest pass through. These are
         ready to paste into any wallet or script — no ABI encoding or keccak
@@ -162,7 +162,7 @@ class Attestation:
     @staticmethod
     def holding_check_call(account: str) -> dict:
         """The read-only call that checks whether ``account`` holds enough
-        $JUKI to write an attestation: ``canAttest(address) -> bool``.
+        $HAWKEN to write an attestation: ``canAttest(address) -> bool``.
 
         A holder can call this before attempting to attest, so the hold-to-use
         gate is a thing you can check up front rather than discover on a revert.
@@ -176,8 +176,8 @@ class Attestation:
 
     def to_dict(self) -> dict:
         return {
-            "schema": "juki.attestation/1",
-            "tool": {"name": "juki", "version": self.version},
+            "schema": "hawken.attestation/1",
+            "tool": {"name": "hawken", "version": self.version},
             "pack": self.pack,
             "pack_digest": self.pack_digest,
             "verdict_digest": self.verdict_digest,
@@ -258,7 +258,7 @@ class VerifyReport:
             )
         if not self.verdict_match:
             line = (
-                f"verdict_digest differs: juki reaches a different conclusion "
+                f"verdict_digest differs: hawken reaches a different conclusion "
                 f"on these bytes\n  claimed:    {self.claimed_verdict_digest}\n"
                 f"  recomputed: {self.recomputed.verdict_digest}"
             )

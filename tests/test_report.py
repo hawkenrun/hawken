@@ -1,4 +1,4 @@
-"""Tests for the Markdown report output (`--md` / juki.report.render_markdown)."""
+"""Tests for the Markdown report output (`--md` / hawken.report.render_markdown)."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from juki.cli import main
-from juki.pack import load_pack
-from juki.report import render_markdown
-from juki.verify import verify_pack
+from hawken.cli import main
+from hawken.pack import load_pack
+from hawken.report import render_markdown
+from hawken.verify import verify_pack
 
 FIXTURE = Path(__file__).parent / "fixtures" / "example-pack"
 
@@ -22,7 +22,7 @@ def md() -> str:
 
 
 def test_report_has_title_and_summary(md):
-    assert md.startswith("# juki report — Tally Example Pack")
+    assert md.startswith("# hawken report — Tally Example Pack")
     assert "- skills: 4" in md
     assert "- mismatches: 2" in md
 
@@ -59,14 +59,14 @@ def test_cli_md_flag_emits_markdown(capsys):
     rc = main([str(FIXTURE), "--md"])
     out = capsys.readouterr().out
     assert rc == 0
-    assert out.startswith("# juki report —")
+    assert out.startswith("# hawken report —")
     assert "### `secret-poster`" in out
 
 
 def test_cli_md_strict_still_exits_nonzero_on_mismatch(capsys):
     rc = main([str(FIXTURE), "--md", "--strict"])
     assert rc == 1
-    assert capsys.readouterr().out.startswith("# juki report —")
+    assert capsys.readouterr().out.startswith("# hawken report —")
 
 
 def test_cli_rejects_json_and_md_together(capsys):

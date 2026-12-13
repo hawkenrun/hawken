@@ -1,4 +1,4 @@
-"""Tests for the ``.juki.json`` project config."""
+"""Tests for the ``.hawken.json`` project config."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from juki.cli import main
-from juki.config import (
+from hawken.cli import main
+from hawken.config import (
     ConfigError,
     config_defaults,
     discover_defaults,
@@ -83,13 +83,13 @@ def test_only_must_be_a_list_of_strings():
 
 
 def test_load_config_file_reads_json(tmp_path):
-    cfg = tmp_path / ".juki.json"
+    cfg = tmp_path / ".hawken.json"
     cfg.write_text(json.dumps({"strict": True}), encoding="utf-8")
     assert load_config_file(cfg) == {"strict": True}
 
 
 def test_load_config_file_rejects_non_object(tmp_path):
-    cfg = tmp_path / ".juki.json"
+    cfg = tmp_path / ".hawken.json"
     cfg.write_text("[1, 2]", encoding="utf-8")
     with pytest.raises(ConfigError) as exc:
         load_config_file(cfg)
@@ -97,7 +97,7 @@ def test_load_config_file_rejects_non_object(tmp_path):
 
 
 def test_load_config_file_rejects_malformed_json(tmp_path):
-    cfg = tmp_path / ".juki.json"
+    cfg = tmp_path / ".hawken.json"
     cfg.write_text("{not json", encoding="utf-8")
     with pytest.raises(ConfigError) as exc:
         load_config_file(cfg)
@@ -114,7 +114,7 @@ def test_load_config_file_missing_is_an_error(tmp_path):
 
 
 def test_discover_auto_loads_cwd_config(tmp_path):
-    (tmp_path / ".juki.json").write_text('{"strict": true}', encoding="utf-8")
+    (tmp_path / ".hawken.json").write_text('{"strict": true}', encoding="utf-8")
     assert discover_defaults(None, False, cwd=tmp_path) == {"strict": True}
 
 
@@ -123,7 +123,7 @@ def test_discover_auto_silent_when_absent(tmp_path):
 
 
 def test_discover_disabled_skips_even_when_present(tmp_path):
-    (tmp_path / ".juki.json").write_text('{"strict": true}', encoding="utf-8")
+    (tmp_path / ".hawken.json").write_text('{"strict": true}', encoding="utf-8")
     assert discover_defaults(None, True, cwd=tmp_path) == {}
 
 
@@ -150,7 +150,7 @@ def pack_dir(tmp_path):
 
 def test_cli_discovers_config_in_cwd(monkeypatch, pack_dir, capsys):
     # example-pack has capability drift, so a configured strict gate fails.
-    (pack_dir.parent / ".juki.json").write_text(
+    (pack_dir.parent / ".hawken.json").write_text(
         '{"strict": true}', encoding="utf-8")
     monkeypatch.chdir(pack_dir.parent)
     code = main(["pack"])
@@ -159,7 +159,7 @@ def test_cli_discovers_config_in_cwd(monkeypatch, pack_dir, capsys):
 
 
 def test_cli_no_config_ignores_cwd_config(monkeypatch, pack_dir, capsys):
-    (pack_dir.parent / ".juki.json").write_text(
+    (pack_dir.parent / ".hawken.json").write_text(
         '{"strict": true}', encoding="utf-8")
     monkeypatch.chdir(pack_dir.parent)
     code = main(["pack", "--no-config"])
@@ -170,7 +170,7 @@ def test_cli_no_config_ignores_cwd_config(monkeypatch, pack_dir, capsys):
 def test_cli_flags_override_config(monkeypatch, pack_dir, capsys):
     # config says fail on any mismatch; CLI narrows to egress-only, and the
     # example pack has drift but no egress, so the run passes.
-    (pack_dir.parent / ".juki.json").write_text(
+    (pack_dir.parent / ".hawken.json").write_text(
         '{"fail_on": "mismatch"}', encoding="utf-8")
     monkeypatch.chdir(pack_dir.parent)
     code = main(["pack", "--fail-on", "egress"])
@@ -187,7 +187,7 @@ def test_cli_explicit_config_applies(pack_dir, capsys):
 
 
 def test_cli_bad_config_key_errors(monkeypatch, pack_dir, capsys):
-    (pack_dir.parent / ".juki.json").write_text(
+    (pack_dir.parent / ".hawken.json").write_text(
         '{"nope": 1}', encoding="utf-8")
     monkeypatch.chdir(pack_dir.parent)
     with pytest.raises(SystemExit) as exc:
@@ -213,7 +213,7 @@ def test_cli_ignore_flag_skips_mismatching_skills(pack_dir, capsys):
 
 
 def test_cli_config_ignore_combines_with_cli_ignore(monkeypatch, pack_dir, capsys):
-    (pack_dir.parent / ".juki.json").write_text(
+    (pack_dir.parent / ".hawken.json").write_text(
         '{"ignore": ["secret-*"], "strict": true}', encoding="utf-8")
     monkeypatch.chdir(pack_dir.parent)
     # config ignores secret-*, CLI adds quiet-*; both drop, strict then passes.

@@ -2,16 +2,16 @@
 pragma solidity ^0.8.24;
 
 import "forge-std/Test.sol";
-import "../JukiAttestationRegistry.sol";
-import "./MockJukiToken.sol";
+import "../HawkenRegistry.sol";
+import "./MockHawkenToken.sol";
 
 /// @notice Proves the registry's security properties: the token is only ever
 /// read or burned (never transferred to the contract or a treasury), the
 /// hold-to-use gate and optional burn both enforce correctly, attestations are
 /// immutable, and owner controls cannot touch user funds.
-contract JukiAttestationRegistryTest is Test {
-    MockJukiToken token;
-    JukiAttestationRegistry registry;
+contract HawkenRegistryTest is Test {
+    MockHawkenToken token;
+    HawkenRegistry registry;
 
     address owner = address(this);
     address alice = address(0xA11CE);
@@ -25,8 +25,8 @@ contract JukiAttestationRegistryTest is Test {
     bytes32 constant VERDICT = keccak256("verdict-digest");
 
     function setUp() public {
-        token = new MockJukiToken();
-        registry = new JukiAttestationRegistry(address(token), MIN_HOLD, FEE);
+        token = new MockHawkenToken();
+        registry = new HawkenRegistry(address(token), MIN_HOLD, FEE);
     }
 
     function _attestAs(address who) internal {
@@ -44,8 +44,8 @@ contract JukiAttestationRegistryTest is Test {
     }
 
     function test_constructor_rejects_zero_token() public {
-        vm.expectRevert(JukiAttestationRegistry.ZeroToken.selector);
-        new JukiAttestationRegistry(address(0), MIN_HOLD, FEE);
+        vm.expectRevert(HawkenRegistry.ZeroToken.selector);
+        new HawkenRegistry(address(0), MIN_HOLD, FEE);
     }
 
     // --- hold-to-use gate ------------------------------------------------
@@ -57,7 +57,7 @@ contract JukiAttestationRegistryTest is Test {
         // bob holds nothing
         vm.expectRevert(
             abi.encodeWithSelector(
-                JukiAttestationRegistry.InsufficientHolding.selector, 0, MIN_HOLD
+                HawkenRegistry.InsufficientHolding.selector, 0, MIN_HOLD
             )
         );
         _attestAs(bob);
@@ -96,7 +96,7 @@ contract JukiAttestationRegistryTest is Test {
         token.mint(alice, MIN_HOLD); // holds, but no approve
         vm.expectRevert(
             abi.encodeWithSelector(
-                JukiAttestationRegistry.InsufficientAllowance.selector, 0, FEE
+                HawkenRegistry.InsufficientAllowance.selector, 0, FEE
             )
         );
         _attestAs(alice);
@@ -150,7 +150,7 @@ contract JukiAttestationRegistryTest is Test {
         _attestAs(alice);
         vm.expectRevert(
             abi.encodeWithSelector(
-                JukiAttestationRegistry.AlreadyAttested.selector, AID
+                HawkenRegistry.AlreadyAttested.selector, AID
             )
         );
         _attestAs(bob); // same AID, different caller: rejected
@@ -160,15 +160,15 @@ contract JukiAttestationRegistryTest is Test {
 
     function test_only_owner_can_set_params() public {
         vm.prank(alice);
-        vm.expectRevert(JukiAttestationRegistry.NotOwner.selector);
+        vm.expectRevert(HawkenRegistry.NotOwner.selector);
         registry.setFee(1);
 
         vm.prank(alice);
-        vm.expectRevert(JukiAttestationRegistry.NotOwner.selector);
+        vm.expectRevert(HawkenRegistry.NotOwner.selector);
         registry.setMinHolding(1);
 
         vm.prank(alice);
-        vm.expectRevert(JukiAttestationRegistry.NotOwner.selector);
+        vm.expectRevert(HawkenRegistry.NotOwner.selector);
         registry.transferOwnership(alice);
     }
 

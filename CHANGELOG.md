@@ -4,6 +4,21 @@ All notable changes to juki are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+
+## 1.2.0 — Hawken
+
+Hawken starts from juki 1.1.0 (MIT, https://github.com/jukitools/juki) and keeps
+its Aeon verdicts and verdict digests identical.
+
+- Scans Claude Code plugins (skills, commands, agents, hooks, `.mcp.json`),
+  Claude skills (`allowed-tools`), MCP servers and plain repositories.
+- Web scan server: paste a GitHub link, get a shareable report.
+- Fewer false positives outside Aeon packs: prose, comment, identifier and
+  package-metadata links, license texts and test files no longer count.
+- Windows: forward-slash paths everywhere (stable pack digests across OSes),
+  temporary clones are removed.
+- Reads `.hawken.json`, and `.juki.json` for repos already set up.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added

@@ -5,7 +5,7 @@ SARIF through code scanning, which needs a repository with that feature enabled
 (public repos, or private repos on GitHub Advanced Security). Plenty of repos
 have neither.
 
-GitHub Actions workflow commands are the other path: when juki runs in a job and
+GitHub Actions workflow commands are the other path: when hawken runs in a job and
 prints a line like::
 
     ::warning file=skills/x/SKILL.md,line=12::message
@@ -89,7 +89,7 @@ def _skill_commands(s: SkillResult, root: Path) -> list[str]:
             "warning",
             _rel(e.file, root),
             e.line_no,
-            f"juki: undeclared capability '{e.capability}'",
+            f"hawken: undeclared capability '{e.capability}'",
             f"skill '{s.slug}': undeclared capability '{e.capability}' — "
             f"{desc} ({e.label}).",
         ))
@@ -99,7 +99,7 @@ def _skill_commands(s: SkillResult, root: Path) -> list[str]:
             "error",
             _rel(eg.file, root),
             eg.line_no,
-            f"juki: secret egress ({eg.vector})",
+            f"hawken: secret egress ({eg.vector})",
             f"skill '{s.slug}': secret-shaped value '{eg.secret}' placed into an "
             f"outbound call ({eg.vector}).",
         ))
@@ -119,7 +119,7 @@ def render_github(result: PackResult, root: Path) -> str:
     if not lines:
         skills = len(result.skills)
         lines.append(
-            f"::notice::juki: no capability drift or secret egress across "
+            f"::notice::hawken: no capability drift or secret egress across "
             f"{skills} skill(s) in '{result.name}'."
         )
     return "\n".join(lines)

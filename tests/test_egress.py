@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from juki.cli import main
-from juki.egress import scan_line, scan_text
-from juki.pack import load_pack
-from juki.verify import verify_pack
+from hawken.cli import main
+from hawken.egress import scan_line, scan_text
+from hawken.pack import load_pack
+from hawken.verify import verify_pack
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXAMPLE = FIXTURES / "example-pack"

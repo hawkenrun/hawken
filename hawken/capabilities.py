@@ -1,7 +1,7 @@
 """Capability taxonomy and static detection rules.
 
 The taxonomy is locked to Aeon's `docs/CAPABILITIES.md` — six values. A skill's
-manifest self-declares a subset; juki derives an *observed* subset from the
+manifest self-declares a subset; hawken derives an *observed* subset from the
 skill's files and compares.
 
 Detection is deliberately conservative text triage: every rule carries a label

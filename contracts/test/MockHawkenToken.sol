@@ -4,9 +4,9 @@ pragma solidity ^0.8.24;
 /// @notice A minimal burnable ERC-20 used only to exercise the registry in
 /// tests. Not the production token — just enough surface (balanceOf, approve,
 /// allowance, burnFrom) for the hold-to-use gate and the optional burn.
-contract MockJukiToken {
-    string public constant name = "Mock JUKI";
-    string public constant symbol = "mJUKI";
+contract MockHawkenToken {
+    string public constant name = "Mock HAWKEN";
+    string public constant symbol = "mHAWKEN";
     uint8 public constant decimals = 18;
 
     uint256 public totalSupply;

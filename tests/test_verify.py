@@ -1,4 +1,4 @@
-"""Tests for the juki verifier against the example pack fixtures."""
+"""Tests for the hawken verifier against the example pack fixtures."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ import os
 import shutil
 import subprocess
 
-from juki.pack import PackError, is_remote, load_pack, materialize
-from juki.verify import verify_pack
+from hawken.pack import PackError, is_remote, load_pack, materialize
+from hawken.verify import verify_pack
 
 FIXTURE = Path(__file__).parent / "fixtures" / "example-pack"
 

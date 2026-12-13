@@ -102,7 +102,7 @@ def render_markdown(result: PackResult, root: Path, source: str) -> str:
     mism = result.mismatch_count
     egress_skills = sum(1 for s in result.skills if s.egress)
 
-    doc: list[str] = [f"# juki report — {result.name}", ""]
+    doc: list[str] = [f"# hawken report — {result.name}", ""]
     doc.append(f"- source: `{source}`")
     doc.append(f"- skills: {len(result.skills)}")
     doc.append(f"- mismatches: {mism}")
@@ -111,7 +111,7 @@ def render_markdown(result: PackResult, root: Path, source: str) -> str:
     doc.append("")
     doc.append(
         "*Declared* = capabilities in the manifest / SKILL.md frontmatter. "
-        "*Observed* = what juki inferred from the code. *Undeclared* = observed "
+        "*Observed* = what hawken inferred from the code. *Undeclared* = observed "
         "but not declared; evidence is `file:line` from the scanned repo."
     )
     doc.append("")

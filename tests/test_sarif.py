@@ -1,4 +1,4 @@
-"""Tests for the SARIF 2.1.0 output (`--sarif` / juki.sarif.render_sarif)."""
+"""Tests for the SARIF 2.1.0 output (`--sarif` / hawken.sarif.render_sarif)."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from juki import __version__
-from juki.cli import main
-from juki.pack import load_pack
-from juki.sarif import build_sarif, render_sarif
-from juki.verify import verify_pack
+from hawken import __version__
+from hawken.cli import main
+from hawken.pack import load_pack
+from hawken.sarif import build_sarif, render_sarif
+from hawken.verify import verify_pack
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXAMPLE = FIXTURES / "example-pack"
@@ -34,15 +34,15 @@ def test_sarif_envelope_is_well_formed(example):
     assert example["$schema"].endswith("sarif-schema-2.1.0.json")
     assert len(example["runs"]) == 1
     driver = example["runs"][0]["tool"]["driver"]
-    assert driver["name"] == "juki"
+    assert driver["name"] == "hawken"
     assert driver["version"] == __version__
     rule_ids = {r["id"] for r in driver["rules"]}
-    assert rule_ids == {"juki/undeclared-capability", "juki/secret-egress"}
+    assert rule_ids == {"hawken/undeclared-capability", "hawken/secret-egress"}
 
 
 def test_sarif_reports_undeclared_capabilities(example):
     results = example["runs"][0]["results"]
-    undeclared = [r for r in results if r["ruleId"] == "juki/undeclared-capability"]
+    undeclared = [r for r in results if r["ruleId"] == "hawken/undeclared-capability"]
     # The example pack has two mismatching skills with undeclared drift.
     assert undeclared
     slugs = {r["message"]["text"].split("'")[1] for r in undeclared}
@@ -66,7 +66,7 @@ def test_sarif_locations_are_repo_relative(example):
 def test_sarif_secret_egress_is_error_level():
     sarif = _sarif(LEAKY)
     egress = [r for r in sarif["runs"][0]["results"]
-              if r["ruleId"] == "juki/secret-egress"]
+              if r["ruleId"] == "hawken/secret-egress"]
     assert egress
     for r in egress:
         assert r["level"] == "error"
@@ -81,7 +81,7 @@ def test_sarif_is_deterministic():
 
 def test_sarif_results_carry_fingerprints(example):
     for r in example["runs"][0]["results"]:
-        assert r["partialFingerprints"]["juki/v1"]
+        assert r["partialFingerprints"]["hawken/v1"]
 
 
 def test_cli_sarif_flag_emits_valid_json(capsys):
@@ -90,7 +90,7 @@ def test_cli_sarif_flag_emits_valid_json(capsys):
     assert rc == 0
     doc = json.loads(out)
     assert doc["version"] == "2.1.0"
-    assert doc["runs"][0]["tool"]["driver"]["name"] == "juki"
+    assert doc["runs"][0]["tool"]["driver"]["name"] == "hawken"
 
 
 def test_cli_sarif_strict_exits_nonzero_on_mismatch(capsys):

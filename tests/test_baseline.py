@@ -7,16 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from juki.baseline import (
+from hawken.baseline import (
     BaselineError,
     apply_baseline,
     build_baseline,
     load_baseline,
     save_baseline,
 )
-from juki.cli import main
-from juki.pack import load_pack
-from juki.verify import verify_pack
+from hawken.cli import main
+from hawken.pack import load_pack
+from hawken.verify import verify_pack
 
 FIXTURE = Path(__file__).parent / "fixtures" / "example-pack"
 

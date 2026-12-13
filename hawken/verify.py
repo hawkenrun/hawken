@@ -95,7 +95,7 @@ def _scan_skill(skill: Skill) -> tuple[list[Evidence], list[EgressFinding]]:
     found: list[Evidence] = []
     egress: list[EgressFinding] = []
     for path in skill.files:
-        # Aeon packs are judged exactly as upstream juki judges them. The noise
+        # Aeon packs are judged exactly as upstream hawken judges them. The noise
         # filters below only apply to the formats added on top.
         if not aeon and _LICENSE_RE.search(path.name):
             continue

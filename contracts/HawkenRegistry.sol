@@ -4,24 +4,24 @@ pragma solidity ^0.8.24;
 /// @notice Minimal subset of ERC-20 the registry needs. The registry never
 /// custodies tokens: it reads a balance (hold-to-use) and, if a fee is set,
 /// burns via `burnFrom`. No `transfer` to the contract ever happens.
-interface IJukiToken {
+interface IHawkenToken {
     function balanceOf(address account) external view returns (uint256);
     function burnFrom(address account, uint256 amount) external;
     function allowance(address owner, address spender) external view returns (uint256);
 }
 
-/// @title JukiAttestationRegistry
-/// @notice An on-chain, re-checkable record of juki verdicts.
+/// @title HawkenRegistry
+/// @notice An on-chain, re-checkable record of hawken verdicts.
 ///
-/// A juki attestation is a deterministic document (see juki/attest.py): anyone
-/// who scans the same pack with the same juki version computes the same
+/// A hawken attestation is a deterministic document (see hawken/attest.py): anyone
+/// who scans the same pack with the same hawken version computes the same
 /// `attestationId`, `packDigest`, and `verdictDigest`. This contract records
 /// that triple on-chain so a verdict published by one party can be verified by
 /// anyone else — recompute locally, then read the chain and compare.
 ///
-/// Utility of the $JUKI token: writing an attestation is **gated by how much
-/// $JUKI the caller holds** (hold-to-use). To attest, an address must hold at
-/// least `minHolding` $JUKI — the token stays in the caller's own wallet, it is
+/// Utility of the $HAWKEN token: writing an attestation is **gated by how much
+/// $HAWKEN the caller holds** (hold-to-use). To attest, an address must hold at
+/// least `minHolding` $HAWKEN — the token stays in the caller's own wallet, it is
 /// never locked, staked, or custodied here. Holding is simply the key that
 /// opens write access to the shared registry.
 ///
@@ -32,26 +32,26 @@ interface IJukiToken {
 ///
 /// Nothing here mints, transfers to a treasury, or lets the owner move user
 /// funds. The only possible token movement is a burn the caller opted into.
-contract JukiAttestationRegistry {
+contract HawkenRegistry {
     /// @dev An attestation as recorded on-chain. `attestationId` is the primary
     /// key; `packDigest` and `verdictDigest` let a verifier confirm which bytes
-    /// were scanned and what juki concluded.
+    /// were scanned and what hawken concluded.
     struct Attestation {
         address attester;      // who published it
         bytes32 packDigest;    // SHA-256 of the scanned pack files
         bytes32 verdictDigest; // SHA-256 of the canonical verdict
-        uint32 mismatchCount;  // mismatches juki found (0 == clean)
+        uint32 mismatchCount;  // mismatches hawken found (0 == clean)
         uint64 timestamp;      // block time of recording
-        string toolVersion;    // the juki version that produced it
+        string toolVersion;    // the hawken version that produced it
     }
 
-    IJukiToken public immutable token;
+    IHawkenToken public immutable token;
 
-    /// @notice Minimum $JUKI an address must hold to write an attestation. The
+    /// @notice Minimum $HAWKEN an address must hold to write an attestation. The
     /// balance is only read, never moved — hold-to-use. See `setMinHolding`.
     uint256 public minHolding;
 
-    /// @notice $JUKI burned per attestation (0 == no burn). See `setFee`.
+    /// @notice $HAWKEN burned per attestation (0 == no burn). See `setFee`.
     uint256 public attestFee;
 
     address public owner;
@@ -92,7 +92,7 @@ contract JukiAttestationRegistry {
 
     constructor(address token_, uint256 minHolding_, uint256 attestFee_) {
         if (token_ == address(0)) revert ZeroToken();
-        token = IJukiToken(token_);
+        token = IHawkenToken(token_);
         minHolding = minHolding_;
         attestFee = attestFee_;
         owner = msg.sender;
@@ -102,16 +102,16 @@ contract JukiAttestationRegistry {
     }
 
     /// @notice Record an attestation. The caller must hold at least
-    /// `minHolding` $JUKI (hold-to-use; the balance is only read, never moved).
+    /// `minHolding` $HAWKEN (hold-to-use; the balance is only read, never moved).
     /// If `attestFee` is non-zero it is additionally burned from the caller,
     /// who must `approve` the registry for at least that amount first. Reverts
     /// if this exact `attestationId` was already recorded — an attestation is
     /// immutable, re-publishing the same verdict is a no-op by design.
-    /// @param attestationId the juki attestation id (binds version+pack+verdict)
+    /// @param attestationId the hawken attestation id (binds version+pack+verdict)
     /// @param packDigest SHA-256 of the scanned pack files
     /// @param verdictDigest SHA-256 of the canonical verdict
-    /// @param mismatchCount mismatches juki found
-    /// @param toolVersion the juki version string
+    /// @param mismatchCount mismatches hawken found
+    /// @param toolVersion the hawken version string
     function attest(
         bytes32 attestationId,
         bytes32 packDigest,
@@ -164,7 +164,7 @@ contract JukiAttestationRegistry {
         return attestations[attestationId].attester != address(0);
     }
 
-    /// @notice True if `account` currently holds enough $JUKI to attest.
+    /// @notice True if `account` currently holds enough $HAWKEN to attest.
     function canAttest(address account) external view returns (bool) {
         return minHolding == 0 || token.balanceOf(account) >= minHolding;
     }

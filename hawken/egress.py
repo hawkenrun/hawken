@@ -12,7 +12,7 @@ party. This module looks for exactly that shape: a line that is *both* an
 outbound network call *and* carries a secret-shaped value, classified by where
 the secret sits (URL, request body, or a custom header).
 
-Detection is deliberately conservative text triage, like the rest of juki: it
+Detection is deliberately conservative text triage, like the rest of hawken: it
 reports what a line is *capable of*, with the matched text as evidence for a
 human to confirm. It never claims proof of intent. A secret placed in a standard
 `Authorization` / `Bearer` / `X-Api-Key` header is *not* treated as egress — that

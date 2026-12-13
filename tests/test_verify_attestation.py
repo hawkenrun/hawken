@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from juki.attest import attest, verify_attestation
-from juki.cli import main
-from juki.pack import load_pack
-from juki.verify import verify_pack
+from hawken.attest import attest, verify_attestation
+from hawken.cli import main
+from hawken.pack import load_pack
+from hawken.verify import verify_pack
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXAMPLE = FIXTURES / "example-pack"
@@ -87,7 +87,7 @@ def test_verdict_diff_reports_a_missing_skill():
 def test_verify_handles_missing_fields():
     # A truncated document fails closed rather than crashing.
     pack = load_pack(EXAMPLE)
-    report = verify_attestation(pack, verify_pack(pack), {"schema": "juki.attestation/1"})
+    report = verify_attestation(pack, verify_pack(pack), {"schema": "hawken.attestation/1"})
     assert not report.match
     assert report.claimed_pack_digest is None
 

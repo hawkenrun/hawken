@@ -1,4 +1,4 @@
-"""`python -m juki` entry point."""
+"""`python -m hawken` entry point."""
 
 from __future__ import annotations
 

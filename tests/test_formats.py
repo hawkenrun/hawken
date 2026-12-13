@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from juki.formats import tools_to_caps
-from juki.pack import PackError, load_pack
-from juki.verify import verify_pack
+from hawken.formats import tools_to_caps
+from hawken.pack import PackError, load_pack
+from hawken.verify import verify_pack
 
 FX = Path(__file__).parent / "fixtures"
 

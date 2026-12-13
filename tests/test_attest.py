@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from juki.attest import (
+from hawken.attest import (
     attest,
     attestation_id,
     canonical_verdict,
     pack_digest,
     verdict_digest,
 )
-from juki.pack import load_pack
-from juki.verify import verify_pack
+from hawken.pack import load_pack
+from hawken.verify import verify_pack
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXAMPLE = FIXTURES / "example-pack"

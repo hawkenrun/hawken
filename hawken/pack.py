@@ -83,7 +83,7 @@ class PackError(Exception):
     """A pack could not be loaded."""
 
 
-# A remote reference juki can clone before verifying. Covers the common git
+# A remote reference hawken can clone before verifying. Covers the common git
 # transports plus GitHub/GitLab-style `host/owner/repo` shorthand. Local paths
 # (even ones that happen to contain a dot) are matched by existing on disk, so
 # this only needs to recognise things that are unambiguously remote.
@@ -139,7 +139,7 @@ def materialize(target: str | Path) -> Iterator[Path]:
         raise PackError("git is not installed; cannot clone a remote pack")
 
     url = _normalise_remote(str(target))
-    tmp = tempfile.mkdtemp(prefix="juki-clone-")
+    tmp = tempfile.mkdtemp(prefix="hawken-clone-")
     dest = Path(tmp) / "pack"
     try:
         proc = subprocess.run(

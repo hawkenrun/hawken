@@ -1,4 +1,4 @@
-"""Tests for the GitHub Actions output (`--github` / juki.github.render_github)."""
+"""Tests for the GitHub Actions output (`--github` / hawken.github.render_github)."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from juki.cli import main
-from juki.github import render_github
-from juki.pack import load_pack
-from juki.verify import verify_pack
+from hawken.cli import main
+from hawken.github import render_github
+from hawken.pack import load_pack
+from hawken.verify import verify_pack
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXAMPLE = FIXTURES / "example-pack"

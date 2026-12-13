@@ -31,11 +31,11 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from juki import __version__  # noqa: E402
-from juki.attest import attest  # noqa: E402
-from juki.cli import _result_to_dict  # noqa: E402
-from juki.pack import PackError, _rmtree, load_pack  # noqa: E402
-from juki.verify import verify_pack  # noqa: E402
+from hawken import __version__  # noqa: E402
+from hawken.attest import attest  # noqa: E402
+from hawken.cli import _result_to_dict  # noqa: E402
+from hawken.pack import PackError, _rmtree, load_pack  # noqa: E402
+from hawken.verify import verify_pack  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "8500"))
 HOST = os.environ.get("HOST", "127.0.0.1")

@@ -1,31 +1,31 @@
-# pre-commit hooks for juki.
+# pre-commit hooks for hawken.
 #
 # Add to your repo's .pre-commit-config.yaml:
 #
-#   - repo: https://github.com/jukitools/juki
+#   - repo: https://github.com/hawkenrun/hawken
 #     rev: v1
 #     hooks:
-#       - id: juki
+#       - id: hawken
 #
 # The default scans the repo root as a skill pack and fails the commit on any
 # mismatch or secret egress. Override the target or gate with `args:`, e.g.
 #
-#   - id: juki
+#   - id: hawken
 #     args: ["packs/my-pack", "--fail-on", "egress"]
 
-- id: juki
-  name: juki (verify skill-pack capabilities)
+- id: hawken
+  name: hawken (verify skill-pack capabilities)
   description: Check that a skill pack does only what its manifest declares, and flag secret egress.
-  entry: juki
+  entry: hawken
   language: python
   pass_filenames: false
   always_run: true
   args: [".", "--fail-on", "mismatch"]
 
-- id: juki-egress
-  name: juki (secret egress only)
+- id: hawken-egress
+  name: hawken (secret egress only)
   description: Fail the commit only when a skill ships a secret-shaped value to the network.
-  entry: juki
+  entry: hawken
   language: python
   pass_filenames: false
   always_run: true

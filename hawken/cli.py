@@ -1,4 +1,4 @@
-"""Command-line interface for juki."""
+"""Command-line interface for hawken."""
 
 from __future__ import annotations
 
@@ -151,7 +151,7 @@ def _print_text(result: PackResult, root: Path, show_evidence: bool) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="juki",
+        prog="hawken",
         description="Verify a skill pack's declared capabilities against what "
                     "its code actually does.",
     )
@@ -310,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if verification.match else 1
 
     # The attestation is computed from the raw verdict, before any baseline
-    # acceptance — it records what juki found, not what a local reviewer chose
+    # acceptance — it records what hawken found, not what a local reviewer chose
     # to accept. Emit it and exit; it is a statement, not a pass/fail gate.
     if attestation is not None:
         if args.json:
@@ -318,7 +318,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(json.dumps(attestation.to_dict(), indent=2))
             print(f"\nattestation id: {attestation.attestation_id}", file=sys.stderr)
-            print("recompute: juki <same-pack> --attest --json  (compare the "
+            print("recompute: hawken <same-pack> --attest --json  (compare the "
                   "attestation_id)", file=sys.stderr)
         return 0
 

@@ -1,12 +1,12 @@
-"""Project config: default flags from a ``.juki.json`` file.
+"""Project config: default flags from a ``.hawken.json`` file.
 
 A repo that scans the same pack the same way every run should not have to
-retype the flags. ``.juki.json`` records the project's policy once — which
-subpath to scan, whether the gate is strict, what it fails on — and juki reads
+retype the flags. ``.hawken.json`` records the project's policy once — which
+subpath to scan, whether the gate is strict, what it fails on — and hawken reads
 it as *defaults*. Anything passed on the command line still wins, so the file
 sets the baseline behaviour and a one-off run can override it.
 
-The format is JSON (not TOML) on purpose: juki targets Python 3.9 and stays
+The format is JSON (not TOML) on purpose: hawken targets Python 3.9 and stays
 dependency-free, and ``tomllib`` only arrives in 3.11. The schema is a flat
 object with a fixed, validated key set; an unknown key is an error rather than
 a silent no-op, so a typo surfaces instead of quietly doing nothing.
@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-DEFAULT_CONFIG_NAME = ".juki.json"
+DEFAULT_CONFIG_NAME = ".hawken.json"
 
 
 class ConfigError(Exception):
@@ -108,14 +108,16 @@ def discover_defaults(explicit: str | None, disabled: bool,
 
     - ``disabled`` (``--no-config``): skip entirely, return no defaults.
     - ``explicit`` (``--config FILE``): load it; a missing file is an error.
-    - otherwise: load ``./.juki.json`` if present; its absence is silent.
+    - otherwise: load ``./.hawken.json`` if present; its absence is silent.
     """
     if disabled:
         return {}
     if explicit is not None:
         return load_config_file(Path(explicit))
     base = cwd if cwd is not None else Path.cwd()
-    candidate = base / DEFAULT_CONFIG_NAME
-    if candidate.is_file():
-        return load_config_file(candidate)
+    # .juki.json is read too, so a repo set up for juki works unchanged.
+    for name in (DEFAULT_CONFIG_NAME, ".juki.json"):
+        candidate = base / name
+        if candidate.is_file():
+            return load_config_file(candidate)
     return {}

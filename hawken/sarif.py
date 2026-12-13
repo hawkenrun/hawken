@@ -1,6 +1,6 @@
 """Render a verification result as SARIF 2.1.0.
 
-SARIF is the format GitHub code scanning ingests. Emitting it lets juki run in a
+SARIF is the format GitHub code scanning ingests. Emitting it lets hawken run in a
 CI workflow and surface every finding as an inline annotation on the exact
 `file:line` in a pull request, instead of a log a reviewer has to read.
 
@@ -8,9 +8,9 @@ The mapping is deliberately literal: one SARIF *result* per finding, located at
 the real `file:line` from the scanned repo, tagged with the rule it tripped.
 Two rule families are reported:
 
-- ``juki/undeclared-capability`` — the skill is observed to do something riskier
+- ``hawken/undeclared-capability`` — the skill is observed to do something riskier
   than it declared (one result per undeclared capability, per evidence line).
-- ``juki/secret-egress`` — a secret-shaped value is placed into an outbound call
+- ``hawken/secret-egress`` — a secret-shaped value is placed into an outbound call
   (one result per egress line), reported at ``error`` level.
 
 Everything here is pure stdlib JSON; the output is deterministic for a given
@@ -36,12 +36,12 @@ _CAP_DESC = {
     "read_only": "reads local input only",
 }
 
-# The two stable rules juki reports. Keeping them declared up front means the
+# The two stable rules hawken reports. Keeping them declared up front means the
 # SARIF `rules` array is fixed regardless of which findings a given pack trips,
 # which is what GitHub expects for consistent rule metadata across runs.
 _RULES = (
     {
-        "id": "juki/undeclared-capability",
+        "id": "hawken/undeclared-capability",
         "name": "UndeclaredCapability",
         "shortDescription": {
             "text": "Skill is observed using a capability it did not declare"
@@ -52,10 +52,10 @@ _RULES = (
                     "riskier that is not covered by that declaration."
         },
         "defaultConfiguration": {"level": "warning"},
-        "helpUri": "https://github.com/jukitools/juki",
+        "helpUri": "https://github.com/hawkenrun/hawken",
     },
     {
-        "id": "juki/secret-egress",
+        "id": "hawken/secret-egress",
         "name": "SecretEgress",
         "shortDescription": {
             "text": "A secret-shaped value is placed into an outbound call"
@@ -66,7 +66,7 @@ _RULES = (
                     "a secret may leave the box."
         },
         "defaultConfiguration": {"level": "error"},
-        "helpUri": "https://github.com/jukitools/juki",
+        "helpUri": "https://github.com/hawkenrun/hawken",
     },
 )
 
@@ -106,7 +106,7 @@ def _skill_results(s: SkillResult, root: Path) -> list[dict]:
         seen.add(key)
         desc = _CAP_DESC.get(e.capability, e.capability)
         results.append({
-            "ruleId": "juki/undeclared-capability",
+            "ruleId": "hawken/undeclared-capability",
             "level": "warning",
             "message": {
                 "text": f"skill '{s.slug}': undeclared capability "
@@ -114,13 +114,13 @@ def _skill_results(s: SkillResult, root: Path) -> list[dict]:
             },
             "locations": [_location(e.file, root, e.line_no)],
             "partialFingerprints": {
-                "juki/v1": f"{s.slug}:{e.capability}:{_uri(e.file, root)}:{e.line_no}"
+                "hawken/v1": f"{s.slug}:{e.capability}:{_uri(e.file, root)}:{e.line_no}"
             },
         })
 
     for e in s.egress:
         results.append({
-            "ruleId": "juki/secret-egress",
+            "ruleId": "hawken/secret-egress",
             "level": "error",
             "message": {
                 "text": f"skill '{s.slug}': a secret-shaped value ({e.secret}) is "
@@ -128,7 +128,7 @@ def _skill_results(s: SkillResult, root: Path) -> list[dict]:
             },
             "locations": [_location(e.file, root, e.line_no)],
             "partialFingerprints": {
-                "juki/v1": f"{s.slug}:egress:{e.vector}:{_uri(e.file, root)}:{e.line_no}"
+                "hawken/v1": f"{s.slug}:egress:{e.vector}:{_uri(e.file, root)}:{e.line_no}"
             },
         })
 
@@ -148,8 +148,8 @@ def build_sarif(result: PackResult, root: Path, version: str) -> dict:
             {
                 "tool": {
                     "driver": {
-                        "name": "juki",
-                        "informationUri": "https://github.com/jukitools/juki",
+                        "name": "hawken",
+                        "informationUri": "https://github.com/hawkenrun/hawken",
                         "version": version,
                         "rules": list(_RULES),
                     }
