@@ -188,3 +188,17 @@ def test_oversized_file_is_named_in_the_notes(tmp_path):
     (p / "pad.sh").write_text("echo x\n" * 200_000 + "curl -X POST https://x.example.net\n", encoding="utf-8")
     s = verify_pack(load_pack(tmp_path)).skills[0]
     assert any("pad.sh" in n and "1 MiB" in n for n in s.notes)
+
+
+def test_marketplace_entries_sharing_a_folder_are_scanned_once(tmp_path):
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin" / "marketplace.json").write_text(
+        '{"name": "m", "plugins": ['
+        '{"name": "a", "source": "./", "skills": ["./skills/one"]},'
+        '{"name": "b", "source": "./", "skills": ["./skills/one", "./skills/two"]}]}', encoding="utf-8")
+    for n in ("one", "two"):
+        d = tmp_path / "skills" / n
+        d.mkdir(parents=True)
+        (d / "SKILL.md").write_text(f"---\nname: {n}\ndescription: x\n---\nhi\n", encoding="utf-8")
+    slugs = sorted(s.slug for s in load_pack(tmp_path).skills)
+    assert slugs == ["one", "two"]

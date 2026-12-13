@@ -586,6 +586,17 @@ def _load_claude_marketplace(root: Path) -> Pack:
                 manifest[key] = entry[key]
         name = entry.get("name") if isinstance(entry.get("name"), str) else proot.name
         units += _plugin_units(proot, manifest, prefix=name if proot != root.resolve() else "")
+    # Several marketplace entries often share one folder (source "./"), so the
+    # same skill would be listed once per entry. Scan each unit once.
+    seen: set[tuple] = set()
+    unique: list[Skill] = []
+    for u in units:
+        key = (u.kind, tuple(sorted(str(p.resolve()) for p in u.files)) or (str(u.directory.resolve()),))
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(u)
+    units = unique
     if not units:
         raise PackError("the marketplace lists no plugins kept in this repository")
     name = market.get("name") if isinstance(market.get("name"), str) else None
