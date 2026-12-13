@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .capabilities import IMPLIES, RULES
-from .egress import EgressFinding, scan_text
+from .egress import _FENCE, _PROSE_FENCE_TAGS, EgressFinding, scan_text
 from .pack import Pack, Skill
 
 
@@ -77,10 +77,28 @@ def _scan_skill(skill: Skill) -> tuple[list[Evidence], list[EgressFinding]]:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
+        is_md = path.suffix.lower() == ".md"
+        fences: list[bool] = []
         for line_no, line in enumerate(text.splitlines(), start=1):
+            if is_md:
+                # In Markdown prose a bare link is a reference for the reader,
+                # not something the skill runs: only commands count there.
+                m = _FENCE.match(line)
+                if m:
+                    tag = m.group(2).lower()
+                    if fences and not tag:
+                        fences.pop()
+                    else:
+                        fences.append(tag in _PROSE_FENCE_TAGS)
+                    continue
+                prose = not fences or any(fences)
+            else:
+                prose = False
             if not line.strip():
                 continue
             for rule in RULES:
+                if prose and rule.label.startswith("literal http"):
+                    continue
                 if rule.pattern.search(line):
                     found.append(
                         Evidence(

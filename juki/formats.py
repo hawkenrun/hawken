@@ -182,10 +182,16 @@ def claude_skill_dirs(root: Path) -> list[Path]:
 
 
 def has_claude_skills(root: Path) -> bool:
-    return any(
-        "allowed-tools" in frontmatter(d / "SKILL.md") or (d.parent.parent.name == ".claude")
-        for d in claude_skill_dirs(root)
-    )
+    """Claude-style skills: kept in .claude/skills, or using allowed-tools, or a
+    skills/ folder whose SKILL.md files carry no Aeon `capabilities` at all
+    (name/description only, as Claude skills are written)."""
+    dirs = claude_skill_dirs(root)
+    if not dirs:
+        return False
+    fms = [frontmatter(d / "SKILL.md") for d in dirs]
+    if any("allowed-tools" in fm for fm in fms) or any(d.parent.parent.name == ".claude" for d in dirs):
+        return True
+    return not any("capabilities" in fm for fm in fms) and any("name" in fm or "description" in fm for fm in fms)
 
 
 def mcp_config_notes(path: Path) -> list[str]:

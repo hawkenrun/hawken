@@ -51,6 +51,10 @@ SKIP_DIRS = {
 }
 
 
+# License and notice texts are full of URLs and never run anything.
+_LICENSE_RE = re.compile(r"(?i)^(licen[cs]e|copying|notice|authors|patents)(\.[a-z]+)?$|(^|[-_.])ofl\.txt$|\.license$")
+
+
 @dataclass
 class Skill:
     slug: str
@@ -208,6 +212,8 @@ def _collect_text_files(directory: Path) -> list[Path]:
         if not p.is_file():
             continue
         if any(part in SKIP_DIRS for part in p.relative_to(directory).parts):
+            continue
+        if _LICENSE_RE.search(p.name):
             continue
         if p.suffix.lower() not in TEXT_SUFFIXES:
             continue
