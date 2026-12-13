@@ -381,13 +381,22 @@ def _load_from_manifest(root: Path, base: Path, manifest_path: Path) -> Pack:
     except (OSError, json.JSONDecodeError) as exc:
         raise PackError(f"cannot parse {manifest_path}: {exc}") from exc
 
-    entries = manifest.get("skills")
+    # Most manifests are {"skills": [...]}; some packs ship the bare list.
+    if isinstance(manifest, list):
+        entries, manifest = manifest, {}
+    elif isinstance(manifest, dict):
+        entries = manifest.get("skills")
+    else:
+        raise PackError("skills-pack.json is neither an object nor a list")
     if not isinstance(entries, list) or not entries:
         raise PackError("manifest has no skills[]")
 
     skills: list[Skill] = []
     for entry in entries:
-        slug = entry.get("slug")
+        if not isinstance(entry, dict):
+            continue
+        # "slug" is the documented key; some packs write "skill" or "name".
+        slug = next((entry[k] for k in ("slug", "skill", "name") if isinstance(entry.get(k), str) and entry[k]), None)
         if not slug:
             continue
         rel = entry.get("path") or f"skills/{slug}"
