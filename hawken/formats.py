@@ -48,7 +48,7 @@ def frontmatter(md: Path) -> dict[str, str | list[str]]:
     """A small YAML-frontmatter reader: `key: value`, `key: [a, b]` and block
     lists. Enough for skill, command and agent headers; no YAML dependency."""
     try:
-        text = md.read_text(encoding="utf-8", errors="replace")
+        text = md.read_text(encoding="utf-8-sig", errors="replace").replace("\r\n", "\n")
     except OSError:
         return {}
     if not text.startswith("---"):
@@ -201,10 +201,19 @@ def has_claude_skills(root: Path) -> bool:
 def mcp_config_notes(path: Path) -> list[str]:
     """One line per server in an `.mcp.json`: what starts, and from where."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        data = json.loads(path.read_text(encoding="utf-8-sig", errors="replace"))
     except (OSError, json.JSONDecodeError):
         return ["the MCP config could not be read"]
-    servers = data.get("mcpServers") or data.get("servers") or {}
+    if not isinstance(data, dict):
+        return ["the MCP config could not be read"]
+    servers = data.get("mcpServers") or data.get("servers") or data
+    return mcp_servers_notes(servers)
+
+
+def mcp_servers_notes(servers) -> list[str]:
+    """Notes for a `{name: server config}` mapping, wherever it was found."""
+    if not isinstance(servers, dict):
+        return []
     notes: list[str] = []
     for name, cfg in servers.items():
         if not isinstance(cfg, dict):
@@ -213,7 +222,8 @@ def mcp_config_notes(path: Path) -> list[str]:
             notes.append(f"server '{name}' connects to {cfg.get('url', 'a remote URL')}")
             continue
         cmd = str(cfg.get("command", ""))
-        args = [str(a) for a in (cfg.get("args") or [])]
+        raw_args = cfg.get("args")
+        args = [str(a) for a in raw_args] if isinstance(raw_args, list) else []
         pkg = next((a for a in args if not a.startswith("-")), "")
         if cmd in ("npx", "bunx", "pnpx") or (cmd in ("pnpm", "yarn") and "dlx" in args):
             notes.append(f"server '{name}' downloads and runs the npm package {pkg or '?'} when enabled")
@@ -224,6 +234,6 @@ def mcp_config_notes(path: Path) -> list[str]:
             notes.append(f"server '{name}' runs the Docker image {img} when enabled")
         else:
             notes.append(f"server '{name}' runs {' '.join([cmd, *args]).strip()}")
-        if cfg.get("env"):
+        if isinstance(cfg.get("env"), dict) and cfg["env"]:
             notes.append(f"server '{name}' is given env vars: {', '.join(sorted(cfg['env']))}")
-    return notes or ["the MCP config lists no servers"]
+    return notes

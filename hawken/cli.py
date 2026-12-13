@@ -251,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
         # the duration of this block — the scan reads files, so load + verify
         # + print all happen before materialize() cleans up.
         with materialize(args.target) as local:
-            pack = load_pack(local, args.subpath, args.ignore, args.only)
+            pack = load_pack(local, args.subpath, args.ignore, args.only, any_repo=True)
             result = verify_pack(pack)
             # The attestation hashes the pack's files, so it must be built
             # while the (possibly temporary) checkout is still on disk.

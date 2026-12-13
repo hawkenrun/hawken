@@ -206,10 +206,23 @@ def _frontmatter_capabilities(skill_md: Path) -> set[str]:
     return {c for c in caps if c in CAPABILITIES}
 
 
+def _inside(path: Path, root: Path) -> bool:
+    """True when `path`, with every symlink resolved, stays under `root`."""
+    try:
+        real, base = path.resolve(), root.resolve()
+    except (OSError, RuntimeError):
+        return False
+    return real == base or base in real.parents
+
+
 def _collect_text_files(directory: Path) -> list[Path]:
     out: list[Path] = []
     for p in sorted(directory.rglob("*")):
         if not p.is_file():
+            continue
+        # A symlink may point anywhere on the machine that runs the scan
+        # (/etc/passwd, ~/.ssh). Only files that really live in the tree count.
+        if p.is_symlink() and not _inside(p, directory):
             continue
         if any(part in SKIP_DIRS for part in p.relative_to(directory).parts):
             continue
@@ -224,6 +237,33 @@ def _collect_text_files(directory: Path) -> list[Path]:
     return out
 
 
+def _oversized(directory: Path, files: list[Path] | None = None) -> list[str]:
+    """Text files left unread because they pass the size cap: said out loud,
+    so a call hidden in a padded script cannot pass in silence."""
+    out: list[str] = []
+    candidates = files if files is not None else sorted(directory.rglob("*"))
+    for p in candidates:
+        try:
+            if not p.is_file() or p.suffix.lower() not in TEXT_SUFFIXES:
+                continue
+            rel = p.relative_to(directory)
+            if any(part in SKIP_DIRS for part in rel.parts):
+                continue
+            if p.stat().st_size > MAX_FILE_BYTES:
+                out.append(rel.as_posix())
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def _size_note(directory: Path) -> list[str]:
+    big = _oversized(directory)
+    if not big:
+        return []
+    shown = ", ".join(big[:3]) + (f" and {len(big) - 3} more" if len(big) > 3 else "")
+    return [f"not read, over 1 MiB: {shown}"]
+
+
 def _load_skill(slug: str, directory: Path, declared: set[str]) -> Skill:
     skill_md = directory / "SKILL.md"
     all_declared = set(declared)
@@ -234,6 +274,7 @@ def _load_skill(slug: str, directory: Path, declared: set[str]) -> Skill:
         if claude is not None:
             kind = "claude-skill"
             all_declared |= claude
+            notes = notes + _size_note(directory)
     return Skill(
         slug=slug,
         directory=directory,
@@ -308,6 +349,8 @@ def load_pack(target: str | Path, subpath: str | None = None,
     # A Claude Code plugin.
     if (root / ".claude-plugin" / "plugin.json").is_file():
         return _apply_filters(_load_claude_plugin(root), ignore, only)
+    if (root / ".claude-plugin" / "marketplace.json").is_file():
+        return _apply_filters(_load_claude_marketplace(root), ignore, only)
 
     # A single skill directory passed directly.
     if (root / "SKILL.md").is_file():
@@ -393,13 +436,8 @@ def _rmtree(path: str) -> None:
 
 
 def _load_claude_skills(root: Path) -> Pack:
-    skills = [_load_skill(d.name, d, set()) for d in formats.claude_skill_dirs(root)]
-    for sk in skills:
-        if sk.kind == "aeon-skill":
-            # A Claude skill with no allowed-tools inherits every tool.
-            sk.kind = "claude-skill"
-            sk.declared |= formats.ALL_RISK
-            sk.notes.append("no allowed-tools: the skill may use every tool")
+    # A Claude skill with no allowed-tools inherits every tool.
+    skills = [_claude_skill_unit(d) for d in formats.claude_skill_dirs(root)]
     return Pack(name=root.name, root=root, skills=skills, has_manifest=False)
 
 
@@ -412,39 +450,146 @@ def _md_unit(path: Path, kind: str) -> Skill:
                  declared=declared, files=[path], kind=kind, notes=notes)
 
 
-def _load_claude_plugin(root: Path) -> Pack:
-    try:
-        manifest = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise PackError(f"cannot parse .claude-plugin/plugin.json: {exc}") from exc
+_DOC_MD = re.compile(r"(?i)^(readme|changelog|license|contributing|code_of_conduct|security)([._-].*)?\.md$")
+
+
+def _manifest_paths(root: Path, value) -> list[Path]:
+    """Paths a plugin manifest lists for a component (a string or a list),
+    resolved against the plugin root. Anything that leaves the root is ignored."""
+    items = value if isinstance(value, list) else [value] if isinstance(value, str) else []
+    out: list[Path] = []
+    for item in items:
+        if not isinstance(item, str) or not item.strip():
+            continue
+        p = (root / item.strip()).resolve()
+        if _inside(p, root) and p.exists():
+            out.append(p)
+    return out
+
+
+def _skill_dirs_under(p: Path) -> list[Path]:
+    if (p / "SKILL.md").is_file():
+        return [p]
+    if p.is_dir():
+        return [c for c in sorted(p.iterdir()) if c.is_dir() and (c / "SKILL.md").is_file()]
+    return []
+
+
+def _claude_skill_unit(d: Path) -> Skill:
+    sk = _load_skill(d.name, d, set())
+    if sk.kind == "aeon-skill":
+        sk.kind = "claude-skill"
+        sk.declared |= formats.ALL_RISK
+        sk.notes.append("no allowed-tools: the skill may use every tool")
+        sk.notes += _size_note(d)
+    return sk
+
+
+def _plugin_units(root: Path, manifest: dict, prefix: str = "") -> list[Skill]:
+    """Every component of one Claude Code plugin: the default folders plus any
+    custom paths its manifest lists (custom paths add to the defaults)."""
     units: list[Skill] = []
-    for d in formats.claude_skill_dirs(root):
-        sk = _load_skill(d.name, d, set())
-        if sk.kind == "aeon-skill":
-            sk.kind = "claude-skill"
-            sk.declared |= formats.ALL_RISK
-            sk.notes.append("no allowed-tools: the skill may use every tool")
-        units.append(sk)
-    for folder, kind in (("commands", "claude-command"), ("agents", "claude-agent")):
-        base = root / folder
-        if base.is_dir():
-            for md in sorted(base.rglob("*.md")):
-                units.append(_md_unit(md, kind))
-    hooks = root / "hooks"
-    hook_files = [root / "hooks" / "hooks.json"] if (root / "hooks" / "hooks.json").is_file() else []
-    if hooks.is_dir():
-        hook_files = _collect_text_files(hooks)
+    seen: set[Path] = set()
+
+    def add(unit: Skill, key: Path) -> None:
+        key = key.resolve()
+        if key in seen:
+            return
+        seen.add(key)
+        if prefix:
+            unit.slug = f"{prefix}/{unit.slug}"
+        units.append(unit)
+
+    skill_dirs = [d for d in formats.claude_skill_dirs(root)]
+    for p in _manifest_paths(root, manifest.get("skills")):
+        skill_dirs += _skill_dirs_under(p)
+    for d in skill_dirs:
+        add(_claude_skill_unit(d), d / "SKILL.md")
+
+    for field_name, folder, kind in (("commands", "commands", "claude-command"), ("agents", "agents", "claude-agent")):
+        sources = ([root / folder] if (root / folder).is_dir() else []) + _manifest_paths(root, manifest.get(field_name))
+        for src in sources:
+            mds = [src] if src.is_file() and src.suffix.lower() == ".md" else sorted(src.rglob("*.md")) if src.is_dir() else []
+            for md in mds:
+                if _DOC_MD.match(md.name) or not _inside(md, root):
+                    continue
+                add(_md_unit(md, kind), md)
+
+    hook_files: list[Path] = []
+    hooks_dir = root / "hooks"
+    if hooks_dir.is_dir():
+        hook_files += _collect_text_files(hooks_dir)
+    hooks_value = manifest.get("hooks")
+    inline_hooks = isinstance(hooks_value, dict)
+    for p in _manifest_paths(root, hooks_value):
+        hook_files += [p] if p.is_file() else _collect_text_files(p)
+    if inline_hooks:
+        hook_files.append(root / ".claude-plugin" / "plugin.json")
+    hook_files = sorted(set(hook_files))
     if hook_files:
-        units.append(Skill(slug="hooks", directory=hooks if hooks.is_dir() else root, files=hook_files,
-                           kind="claude-hook", declares=False,
-                           notes=["hooks run on their own when Claude Code events fire, with no prompt"]))
-    mcp = root / ".mcp.json"
-    if mcp.is_file():
-        units.append(Skill(slug="mcp-config", directory=root, files=[mcp], kind="mcp-config", declares=False,
-                           notes=formats.mcp_config_notes(mcp)))
+        add(Skill(slug="hooks", directory=hooks_dir if hooks_dir.is_dir() else root, files=hook_files,
+                  kind="claude-hook", declares=False,
+                  notes=["hooks run on their own when Claude Code events fire, with no prompt"]), root / ".hooks-unit")
+
+    mcp_value = manifest.get("mcpServers")
+    mcp_files = ([root / ".mcp.json"] if (root / ".mcp.json").is_file() else []) + \
+        [p for p in _manifest_paths(root, mcp_value) if p.is_file()]
+    notes: list[str] = []
+    for m in mcp_files:
+        notes += formats.mcp_config_notes(m)
+    if isinstance(mcp_value, dict):
+        notes += formats.mcp_servers_notes(mcp_value)
+        mcp_files.append(root / ".claude-plugin" / "plugin.json")
+    if mcp_files:
+        add(Skill(slug="mcp-config", directory=root, files=sorted(set(mcp_files)), kind="mcp-config",
+                  declares=False, notes=list(dict.fromkeys(notes)) or ["the MCP config lists no servers"]), root / ".mcp-unit")
+    return units
+
+
+def _read_json(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise PackError(f"cannot parse {path.name}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise PackError(f"{path.name} is not a JSON object")
+    return data
+
+
+def _load_claude_plugin(root: Path) -> Pack:
+    manifest = _read_json(root / ".claude-plugin" / "plugin.json")
+    units = _plugin_units(root, manifest)
     if not units:
         raise PackError("the plugin has no skills, commands, agents, hooks or MCP config")
-    return Pack(name=manifest.get("name") or root.name, root=root, skills=units, has_manifest=True)
+    name = manifest.get("name") if isinstance(manifest.get("name"), str) else None
+    return Pack(name=name or root.name, root=root, skills=units, has_manifest=True)
+
+
+def _load_claude_marketplace(root: Path) -> Pack:
+    """A marketplace repo lists plugins kept in its own folders."""
+    market = _read_json(root / ".claude-plugin" / "marketplace.json")
+    units: list[Skill] = []
+    for entry in market.get("plugins") or []:
+        if not isinstance(entry, dict):
+            continue
+        source = entry.get("source")
+        if not isinstance(source, str):
+            continue  # plugins hosted in other repositories are not in this clone
+        paths = _manifest_paths(root, source)
+        if not paths or not paths[0].is_dir():
+            continue
+        proot = paths[0]
+        mf = proot / ".claude-plugin" / "plugin.json"
+        manifest = _read_json(mf) if mf.is_file() else {}
+        for key in ("skills", "commands", "agents", "hooks", "mcpServers"):
+            if key in entry and key not in manifest:
+                manifest[key] = entry[key]
+        name = entry.get("name") if isinstance(entry.get("name"), str) else proot.name
+        units += _plugin_units(proot, manifest, prefix=name if proot != root.resolve() else "")
+    if not units:
+        raise PackError("the marketplace lists no plugins kept in this repository")
+    name = market.get("name") if isinstance(market.get("name"), str) else None
+    return Pack(name=name or root.name, root=root, skills=units, has_manifest=True)
 
 
 # Test code never runs when someone installs a server or uses a repo, and it is
@@ -459,5 +604,5 @@ def _load_whole(root: Path, kind: str) -> Pack:
         raise PackError(f"no readable text files under {root}")
     note = ("MCP servers declare no capabilities: they are listed, not judged"
             if kind == "mcp-server" else "a plain repository: capabilities are listed, not judged")
-    unit = Skill(slug=root.name, directory=root, files=files, kind=kind, declares=False, notes=[note])
+    unit = Skill(slug=root.name, directory=root, files=files, kind=kind, declares=False, notes=[note] + _size_note(root))
     return Pack(name=root.name, root=root, skills=[unit], has_manifest=False)
