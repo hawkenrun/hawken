@@ -33,6 +33,7 @@
 
   function headline(r) {
     const { units, mismatches, egress } = r.summary;
+    if (!units) return "Nothing here to check: no skills, plugins or code files were found.";
     const parts = units === 1 ? "it" : "parts";
     if (egress && mismatches) return `${mismatches} of ${units} ${parts} do more than they say, and ${egress} send${egress === 1 ? "s" : ""} a secret away.`;
     if (egress) return units === 1 ? "It sends a secret off the machine." : `${egress} of ${units} parts send a secret off the machine.`;

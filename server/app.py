@@ -49,11 +49,12 @@ MAX_FILES = int(os.environ.get("MAX_FILES", "6000"))
 CACHE_SECONDS = int(os.environ.get("CACHE_SECONDS", "900"))
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "1") == "1"
 
-# github.com/owner/repo[.git][/tree/<ref>[/<sub/path>]]
+# github.com/owner/repo[.git][/tree|blob/<ref>[/<sub/path>]]
 _GH = re.compile(
-    r"^(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?"
-    r"(?:/tree/([A-Za-z0-9._/-]{1,200}))?/?$"
+    r"^(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/([A-Za-z0-9._-]{1,100}?)(?:\.git)?"
+    r"(?:/(tree|blob)/([A-Za-z0-9._/-]{1,200}))?/?$"
 )
+_REF = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._-]{0,99}$")
 
 
 class BadInput(Exception):
@@ -62,19 +63,26 @@ class BadInput(Exception):
 
 def parse_target(raw: str) -> dict:
     text = (raw or "").strip()
+    # links copied from the browser often carry ?tab=... or #readme
+    text = re.split(r"[?#]", text, maxsplit=1)[0]
     m = _GH.match(text)
     if not m:
         raise BadInput("Paste a public GitHub link, like github.com/owner/repo")
-    owner, repo, tail = m.group(1), m.group(2), m.group(3)
-    if repo in (".", "..") or ".." in (tail or ""):
+    owner, repo, mode, tail = m.group(1), m.group(2), m.group(3), m.group(4)
+    if repo in (".", "..") or (tail and any(p in ("", ".", "..") for p in tail.strip("/").split("/"))):
         raise BadInput("That link does not look like a repository")
     ref, sub = None, None
     if tail:
-        # A branch name may contain slashes; take the first segment as the ref
-        # and let the clone fall back if it does not exist.
-        parts = tail.split("/")
-        ref, sub = parts[0], "/".join(parts[1:]) or None
-    canon = f"github.com/{owner}/{repo}" + (f"/tree/{tail}" if tail else "")
+        # A branch name may contain slashes; the first segment is taken as the
+        # ref and the clone reports it when it does not exist.
+        parts = tail.strip("/").split("/")
+        ref, rest = parts[0], parts[1:]
+        if not _REF.match(ref):
+            raise BadInput("That branch name does not look right")
+        if mode == "blob":
+            rest = rest[:-1]  # a link to a file scans the folder it sits in
+        sub = "/".join(rest) or None
+    canon = f"github.com/{owner}/{repo}" + (f"/tree/{ref}" + (f"/{sub}" if sub else "") if ref else "")
     return {"owner": owner, "repo": repo, "ref": ref, "sub": sub, "canonical": canon,
             "url": f"https://github.com/{owner}/{repo}.git"}
 
@@ -163,7 +171,8 @@ def run_scan(scan_id: str) -> None:
             raise PackError(why)
         size, count = _dir_size(dest)
         if size > MAX_REPO_MB * 1024 * 1024 or count > MAX_FILES:
-            raise PackError(f"The repository is too large to scan here ({size // (1024 * 1024)} MB, {count} files)")
+            raise PackError(f"The repository is too large to scan here ({size / (1024 * 1024):.1f} MB, {count} files; "
+                            f"the limit is {MAX_REPO_MB} MB and {MAX_FILES} files)")
         sha = _git(["rev-parse", "HEAD"], cwd=str(dest), timeout=10).stdout.strip()[:40]
         target = dest
         if t["sub"]:
@@ -286,6 +295,8 @@ class Handler(BaseHTTPRequestHandler):
             if r["result"]:
                 out["result"] = json.loads(r["result"])
             return self._json(out)
+        if path.startswith("/api/"):
+            return self._json({"error": "not found"}, 404)
         if re.match(r"^/r/[a-z0-9]{10,32}$", path):
             return self._file(WEB / "report.html")
         return self._file(WEB / (path.lstrip("/") or "index.html"))
