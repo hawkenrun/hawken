@@ -1,6 +1,27 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report</title></head><body><pre id="o">Loading...</pre>
-<script>
-const id=location.pathname.split('/').pop();
-async function tick(){const r=await fetch('/api/scan/'+id);const j=await r.json();document.getElementById('o').textContent=JSON.stringify(j,null,2);
-if(j.status==='queued'||j.status==='running')setTimeout(tick,1500)}tick();
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hawken report</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=JetBrains+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40"><b>Hawken</b></a>
+    <nav class="nav" aria-label="Main"><a href="/#scan">Scan another</a></nav>
+  </div>
+</header>
+<main class="wrap" id="out" aria-live="polite">
+  <div class="state"><h1>Opening the report</h1></div>
+</main>
+<script src="/brand.js"></script>
+<script src="/report.js"></script>
+</body>
+</html>
