@@ -65,6 +65,21 @@ body.intro #app{transform:scale(.9);border-radius:28px}
 .scan-msg.err{color:var(--red)}
 .try{font-size:12.5px;color:#4d5444;text-align:center}
 .try button{background:none;border:0;font:inherit;color:var(--olive);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.nav{gap:36px}
+.nav-x{display:grid;place-items:center;width:36px;height:36px;margin-right:-30px;border-radius:50%;color:var(--ink);background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08);transition:background .3s,transform .3s}
+.nav-x[href]:hover{background:var(--pill);transform:translateY(-1px)}
+.nav-x:not([href]){opacity:.55;cursor:default}
+.ca-bar{display:flex;align-items:center;gap:10px;margin:2px 0 12px;padding:5px 5px 5px 14px;border-radius:999px;background:rgba(255,255,255,.88);
+  box-shadow:0 0 0 1px rgba(0,0,0,.06),0 8px 24px rgba(40,60,10,.10);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);max-width:100%}
+.ca-tick{font-size:13px;font-weight:600;letter-spacing:-.01em;color:var(--olive);white-space:nowrap}
+.ca-sep{width:1px;height:18px;background:rgba(0,0,0,.12)}
+.ca-addr{font:500 12.5px ui-monospace,"SFMono-Regular",Consolas,monospace;color:#2b2e27;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ca-copy{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:50%;background:var(--pill);color:#2c3a10;cursor:pointer;flex:none;transition:background .3s}
+.ca-copy:hover:not([disabled]){background:var(--lime)}
+.ca-copy[disabled]{opacity:.45;cursor:default}
+.ca-copy.ok{background:var(--olive);color:#f3f8e4}
+.ca-buy{height:32px;padding:0 14px;font-size:12.5px;flex:none}
+.ca-buy[aria-disabled="true"]{opacity:.5;pointer-events:none;box-shadow:none}
 .hero-media{position:absolute;left:0;right:0;bottom:0;height:72%;z-index:2;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22%);mask-image:linear-gradient(to bottom,transparent 0,#000 22%)}
 #heroVideo{width:100%;height:100%;object-fit:cover;object-position:center 70%}
 .hero-glass{position:absolute;inset:0;z-index:5;pointer-events:none}
@@ -232,7 +247,8 @@ footer{background:var(--lime);padding:34px 4vw 22px;display:grid;grid-template-c
   .hero-media{height:62%;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14%);mask-image:linear-gradient(to bottom,transparent 0,#000 14%)}
   #heroVideo{object-position:38% 100%;transform:scale(1.12);transform-origin:50% 100%}
   .cloud-l{width:70vw;left:-18vw;top:6%} .cloud-r{width:66vw;right:-20vw;top:10%}
-  .nav{top:16px;gap:18px;padding-left:12px} .brand{font-size:19px}
+  .nav{top:16px;gap:12px;padding-left:12px} .brand{font-size:19px} .nav-x{margin-right:-6px}
+  .ca-bar{width:100%;gap:8px;padding-left:12px} .ca-addr{flex:1;font-size:11px} .ca-sep{display:none}
   .loop{height:auto;min-height:0;padding:80px 0 70px}
   .how{grid-template-columns:1fr;width:calc(100% - 32px);gap:36px}
   .loop-cloud{display:none}
@@ -260,6 +276,7 @@ footer{background:var(--lime);padding:34px 4vw 22px;display:grid;grid-template-c
       hawken
     </a>
     <div class="nav-links"><a href="#stats">What it tracks</a><a href="#loop">How it reads</a><a href="#read">Run it</a><a data-link="github" href="#" hidden>GitHub</a></div>
+    <a class="nav-x" id="navX" aria-label="Hawken on X" title="X account coming soon"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M17.8 2h3.4l-7.4 8.5L22.5 22h-6.8l-5.3-7-6.1 7H.9l7.9-9.1L.5 2h7l4.8 6.4L17.8 2Zm-1.2 18h1.9L6.5 3.9H4.5L16.6 20Z"/></svg></a>
     <a class="btn" href="#cta">Scan a repo</a>
   </nav>
 
@@ -267,13 +284,22 @@ footer{background:var(--lime);padding:34px 4vw 22px;display:grid;grid-template-c
   <div class="cloud cloud-r" data-par="-90"><img class="drift-b" alt="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093215_0f37c0c3-f82c-485b-87dd-5a35b75a8782.png"></div>
 
   <div class="hero-copy">
-    <h1 id="heroTitle" class="split">See what an agent skill does<br>before you <em>install it.</em></h1>
+    <h1 id="heroTitle" class="split">See what an agent skill does <br>before you <em>install it.</em></h1>
     <form class="scan" id="heroScan" autocomplete="off">
       <label class="sr-only" for="heroUrl">GitHub link</label>
       <input id="heroUrl" placeholder="github.com/owner/skill-or-plugin" spellcheck="false" inputmode="url" required>
       <button class="btn" type="submit">Scan repository</button>
     </form>
     <p class="scan-msg" role="status"></p>
+    <div class="ca-bar" id="heroCa">
+      <span class="ca-tick">$HAWKEN</span>
+      <span class="ca-sep" aria-hidden="true"></span>
+      <code class="ca-addr" id="heroCaAddr">CA posted at launch</code>
+      <button class="ca-copy" type="button" id="heroCaCopy" aria-label="Copy contract address" disabled>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+      </button>
+      <a class="btn ca-buy" id="heroCaBuy" aria-disabled="true">Buy on Pons</a>
+    </div>
     <p class="try">Try <button type="button" data-try="github.com/Atrium-Hermes/aeon-atrium-skills">an Aeon pack</button>, <button type="button" data-try="github.com/anthropics/skills">anthropics/skills</button> or <button type="button" data-try="github.com/modelcontextprotocol/servers/tree/main/src/fetch">an MCP server</button></p>
   </div>
 
@@ -496,7 +522,15 @@ jobs:
 
   // ---------- brand links and contract address
   $$("[data-link]").forEach((a) => { const h = B[a.dataset.link]; if (h) { a.href = h; a.hidden = false; } });
+  const navX = $("#navX");
+  if (B.x) { navX.href = B.x; navX.target = "_blank"; navX.rel = "noopener"; navX.title = "Hawken on X"; }
   if (B.ca) {
+    const short = B.ca.slice(0, 6) + "…" + B.ca.slice(-4);
+    const addr = $("#heroCaAddr"), hcopy = $("#heroCaCopy"), hbuy = $("#heroCaBuy");
+    addr.textContent = innerWidth < 520 ? short : B.ca; addr.title = B.ca;
+    hcopy.disabled = false;
+    hcopy.onclick = async () => { await navigator.clipboard.writeText(B.ca); hcopy.classList.add("ok"); setTimeout(() => hcopy.classList.remove("ok"), 1400); };
+    hbuy.href = B.pons(B.ca); hbuy.target = "_blank"; hbuy.rel = "noopener"; hbuy.removeAttribute("aria-disabled");
     $("#caAddr").textContent = B.ca;
     const copy = $("#caCopy"), buy = $("#caBuy");
     copy.hidden = buy.hidden = false; buy.href = B.pons(B.ca); buy.target = "_blank"; buy.rel = "noopener";
@@ -597,7 +631,7 @@ jobs:
   lenis.stop();
   gsap.set(heroWords, { opacity: 0, y: 24, filter: "blur(10px)" });
   gsap.set(".nav", { opacity: 0, y: -16 });
-  gsap.set([".hero .scan", ".hero .try"], { opacity: 0, y: 14 });
+  gsap.set([".hero .scan", ".hero .ca-bar", ".hero .try"], { opacity: 0, y: 14 });
   const intro = gsap.timeline({ delay: .25, onComplete: () => {
     document.body.classList.remove("intro");
     gsap.set("#app", { clearProps: "all" });
@@ -608,7 +642,7 @@ jobs:
   intro.fromTo("#app", { scale: .9, borderRadius: 28 }, { scale: 1, borderRadius: 0, duration: reduce ? .01 : 1.4, ease: "expo.inOut" })
     .to(".nav", { opacity: 1, y: 0, duration: .8, ease: "power3.out" }, "-=.5")
     .to(heroWords, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1, stagger: .07, ease: "power3.out" }, "-=.7")
-    .to([".hero .scan", ".hero .try"], { opacity: 1, y: 0, duration: .8, stagger: .1, ease: "power3.out" }, "-=.6")
+    .to([".hero .scan", ".hero .ca-bar", ".hero .try"], { opacity: 1, y: 0, duration: .8, stagger: .1, ease: "power3.out" }, "-=.6")
     .from(".cloud-l", { x: -120, opacity: 0, duration: 1.6, ease: "power3.out" }, .4)
     .from(".cloud-r", { x: 120, opacity: 0, duration: 1.6, ease: "power3.out" }, .4)
     .from("#heroGlass .glass", { opacity: 0, scale: .6, duration: .6, stagger: { each: .05, from: "random" }, ease: "back.out(2)" }, "-=1");
