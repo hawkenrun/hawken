@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "juki"
+version = "1.1.0"
+description = "Verify what an Aeon skill pack claims against what it does"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "juki" }]
+keywords = [
+    "security",
+    "static-analysis",
+    "capabilities",
+    "ai-agents",
+    "skill-pack",
+    "supply-chain",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://juki.tools"
+Repository = "https://github.com/jukitools/juki"
+Issues = "https://github.com/jukitools/juki/issues"
+
+[project.scripts]
+juki = "juki.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+include = ["juki*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

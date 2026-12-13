@@ -1,0 +1,45 @@
+name: self-test
+
+# Dogfood the composite action: run it against the bundled example pack and the
+# leaky fixture so a regression in action.yml fails here, not in someone's repo.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  report-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan the example pack (report-only, should pass)
+        uses: ./
+        with:
+          target: tests/fixtures/example-pack
+          format: github
+
+  gate-catches-egress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The leaky fixture must trip --fail-on egress
+        id: scan
+        continue-on-error: true
+        uses: ./
+        with:
+          target: tests/fixtures/leaky-pack
+          format: github
+          fail-on: egress
+      - name: Assert the gate failed
+        shell: bash
+        run: |
+          if [[ "${{ steps.scan.outcome }}" != "failure" ]]; then
+            echo "::error::expected the leaky pack to fail --fail-on egress, got '${{ steps.scan.outcome }}'"
+            exit 1
+          fi
+          echo "gate correctly failed on the leaky pack"

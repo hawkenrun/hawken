@@ -1,0 +1,32 @@
+# pre-commit hooks for juki.
+#
+# Add to your repo's .pre-commit-config.yaml:
+#
+#   - repo: https://github.com/jukitools/juki
+#     rev: v1
+#     hooks:
+#       - id: juki
+#
+# The default scans the repo root as a skill pack and fails the commit on any
+# mismatch or secret egress. Override the target or gate with `args:`, e.g.
+#
+#   - id: juki
+#     args: ["packs/my-pack", "--fail-on", "egress"]
+
+- id: juki
+  name: juki (verify skill-pack capabilities)
+  description: Check that a skill pack does only what its manifest declares, and flag secret egress.
+  entry: juki
+  language: python
+  pass_filenames: false
+  always_run: true
+  args: [".", "--fail-on", "mismatch"]
+
+- id: juki-egress
+  name: juki (secret egress only)
+  description: Fail the commit only when a skill ships a secret-shaped value to the network.
+  entry: juki
+  language: python
+  pass_filenames: false
+  always_run: true
+  args: [".", "--fail-on", "egress"]

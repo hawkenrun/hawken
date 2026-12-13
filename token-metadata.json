@@ -1,0 +1,30 @@
+{
+  "name": "JUKI",
+  "symbol": "JUKI",
+  "decimals": 18,
+  "description": "JUKI opens an agent skill pack and runs every skill's code past what the manifest declared. Capabilities the code reaches for but never declared get flagged, with the file and line as evidence, and it checks the bag for secrets leaving the box in a URL, header, or body. You declared read-only. Let's check the bag.",
+  "image": "https://juki.tools/assets/token-logo.png",
+  "external_url": "https://juki.tools",
+  "links": {
+    "website": "https://juki.tools",
+    "x": "https://x.com/jukitools",
+    "github": "https://github.com/jukitools/juki"
+  },
+  "tags": [
+    "agent-security",
+    "skill-packs",
+    "capability-audit",
+    "secret-egress",
+    "static-analysis",
+    "open-source"
+  ],
+  "brand": {
+    "tagline": "you declared read-only. let's check the bag.",
+    "colors": {
+      "stamp": "#FF6B35",
+      "teal": "#45D6A4",
+      "paper": "#071512",
+      "ink": "#E2F4EC"
+    }
+  }
+}

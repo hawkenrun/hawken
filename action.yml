@@ -1,0 +1,151 @@
+name: juki
+description: >-
+  Verify what an Aeon skill pack claims against what it does, and annotate any
+  drift or secret egress inline on the pull request.
+author: juki
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  target:
+    description: >-
+      Pack directory, single skill directory, or a remote git URL to scan.
+      Defaults to the repository root.
+    required: false
+    default: "."
+  path:
+    description: Subpath within the target to scan (passed as --path).
+    required: false
+    default: ""
+  format:
+    description: >-
+      Output format: github (inline PR annotations, default), sarif, md, json,
+      or text. Use github unless you are uploading SARIF to code scanning.
+    required: false
+    default: "github"
+  fail-on:
+    description: >-
+      Fail the job on findings: "mismatch" (any undeclared capability or secret
+      egress) or "egress" (secret egress only). Empty means report-only.
+    required: false
+    default: ""
+  strict:
+    description: Fail the job on any finding (equivalent to --strict). "true" or "false".
+    required: false
+    default: "false"
+  only:
+    description: >-
+      Newline-separated slug globs; scan only matching skills. Each line becomes
+      an --only flag.
+    required: false
+    default: ""
+  ignore:
+    description: >-
+      Newline-separated slug globs; skip matching skills. Each line becomes an
+      --ignore flag.
+    required: false
+    default: ""
+  baseline:
+    description: Path to a juki baseline file (passed as --baseline).
+    required: false
+    default: ""
+  config:
+    description: Path to a .juki.json config file (passed as --config).
+    required: false
+    default: ""
+  no-config:
+    description: Ignore any discovered .juki.json (passed as --no-config). "true" or "false".
+    required: false
+    default: "false"
+  output-file:
+    description: >-
+      If set, the formatted report is also written to this path (handy for
+      SARIF upload: set format=sarif and output-file=juki.sarif).
+    required: false
+    default: ""
+  python-version:
+    description: Python version to set up for the run.
+    required: false
+    default: "3.12"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run juki
+      shell: bash
+      env:
+        JUKI_TARGET: ${{ inputs.target }}
+        JUKI_PATH: ${{ inputs.path }}
+        JUKI_FORMAT: ${{ inputs.format }}
+        JUKI_FAIL_ON: ${{ inputs.fail-on }}
+        JUKI_STRICT: ${{ inputs.strict }}
+        JUKI_ONLY: ${{ inputs.only }}
+        JUKI_IGNORE: ${{ inputs.ignore }}
+        JUKI_BASELINE: ${{ inputs.baseline }}
+        JUKI_CONFIG: ${{ inputs.config }}
+        JUKI_NO_CONFIG: ${{ inputs.no-config }}
+        JUKI_OUTPUT_FILE: ${{ inputs.output-file }}
+        # juki is dependency-free and ships its own source, so the action's own
+        # checkout is importable directly — no pip install, no PyPI.
+        JUKI_SRC: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+
+        args=("$JUKI_TARGET")
+
+        if [[ -n "$JUKI_PATH" ]]; then
+          args+=(--path "$JUKI_PATH")
+        fi
+
+        case "$JUKI_FORMAT" in
+          github) args+=(--github) ;;
+          sarif)  args+=(--sarif) ;;
+          md)     args+=(--md) ;;
+          json)   args+=(--json) ;;
+          text|"") ;;
+          *) echo "::error::juki: unknown format '$JUKI_FORMAT' (use github, sarif, md, json, or text)"; exit 2 ;;
+        esac
+
+        if [[ -n "$JUKI_FAIL_ON" ]]; then
+          args+=(--fail-on "$JUKI_FAIL_ON")
+        fi
+        if [[ "$JUKI_STRICT" == "true" ]]; then
+          args+=(--strict)
+        fi
+        if [[ "$JUKI_NO_CONFIG" == "true" ]]; then
+          args+=(--no-config)
+        fi
+        if [[ -n "$JUKI_CONFIG" ]]; then
+          args+=(--config "$JUKI_CONFIG")
+        fi
+        if [[ -n "$JUKI_BASELINE" ]]; then
+          args+=(--baseline "$JUKI_BASELINE")
+        fi
+
+        # Repeatable glob flags, one per non-empty line.
+        while IFS= read -r line; do
+          [[ -n "$line" ]] && args+=(--only "$line")
+        done <<< "$JUKI_ONLY"
+        while IFS= read -r line; do
+          [[ -n "$line" ]] && args+=(--ignore "$line")
+        done <<< "$JUKI_IGNORE"
+
+        export PYTHONPATH="$JUKI_SRC${PYTHONPATH:+:$PYTHONPATH}"
+
+        if [[ -n "$JUKI_OUTPUT_FILE" ]]; then
+          # Capture the report to a file while still surfacing it in the log and
+          # preserving juki's exit code through the pipe.
+          set +e
+          python -m juki "${args[@]}" | tee "$JUKI_OUTPUT_FILE"
+          status=${PIPESTATUS[0]}
+          set -e
+          exit "$status"
+        fi
+
+        python -m juki "${args[@]}"

