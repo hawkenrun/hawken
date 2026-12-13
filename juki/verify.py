@@ -8,6 +8,7 @@ it is reported separately as an over-declaration note.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -69,7 +70,28 @@ class PackResult:
         return self.mismatch_count == 0
 
 
+_META_FILES = {"package.json", "server.json", "pyproject.toml", "cargo.toml", "setup.cfg", "go.mod",
+               "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "uv.lock", "poetry.lock", "cargo.lock",
+               "manifest.json", "plugin.json", "marketplace.json", "smithery.yaml"}
+
+
+_COMMENT = re.compile(r"^\s*(//|#(?!!)|\*|/\*|<!--|--|;)")
+# Identifiers written as URLs: schema dialects, XML namespaces, specs.
+_INERT_HOSTS = re.compile(r"https?://(www\.)?(json-schema\.org|w3\.org|schema\.org|purl\.org|xmlns\.com|"
+                          r"opensource\.org|spdx\.org|semver\.org|keepachangelog\.com)\b", re.I)
+_ANY_URL = re.compile(r"https?://[^\s\"'`)>]+", re.I)
+
+
+def _inert_url_line(line: str) -> bool:
+    """A line whose only URLs are comments or identifiers, never fetched."""
+    if _COMMENT.match(line):
+        return True
+    urls = _ANY_URL.findall(line)
+    return bool(urls) and all(_INERT_HOSTS.match(u) for u in urls)
+
+
 def _scan_skill(skill: Skill) -> tuple[list[Evidence], list[EgressFinding]]:
+    aeon = skill.kind == "aeon-skill"
     found: list[Evidence] = []
     egress: list[EgressFinding] = []
     for path in skill.files:
@@ -78,6 +100,8 @@ def _scan_skill(skill: Skill) -> tuple[list[Evidence], list[EgressFinding]]:
         except OSError:
             continue
         is_md = path.suffix.lower() == ".md"
+        # package metadata lists homepages and registries, not calls
+        meta = path.name.lower() in _META_FILES
         fences: list[bool] = []
         for line_no, line in enumerate(text.splitlines(), start=1):
             if is_md:
@@ -97,7 +121,9 @@ def _scan_skill(skill: Skill) -> tuple[list[Evidence], list[EgressFinding]]:
             if not line.strip():
                 continue
             for rule in RULES:
-                if prose and rule.label.startswith("literal http"):
+                if rule.label.startswith("literal http") and (prose or meta or _inert_url_line(line)):
+                    continue
+                if not aeon and rule.label.lower().startswith("aeon"):
                     continue
                 if rule.pattern.search(line):
                     found.append(

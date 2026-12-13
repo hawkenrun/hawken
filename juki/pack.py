@@ -449,8 +449,14 @@ def _load_claude_plugin(root: Path) -> Pack:
     return Pack(name=manifest.get("name") or root.name, root=root, skills=units, has_manifest=True)
 
 
+# Test code never runs when someone installs a server or uses a repo, and it is
+# full of throwaway keys and fake endpoints.
+_TEST_RE = re.compile(r"(?i)(^|/)(tests?|__tests__|spec|specs|fixtures|e2e)/|(^|/)(test_[^/]*|[^/]*_test\.(py|go)|[^/]*\.(test|spec)\.[jt]sx?)$")
+
+
 def _load_whole(root: Path, kind: str) -> Pack:
-    files = _collect_text_files(root)
+    files = [p for p in _collect_text_files(root)
+             if not _TEST_RE.search(p.relative_to(root).as_posix())]
     if not files:
         raise PackError(f"no readable text files under {root}")
     note = ("MCP servers declare no capabilities: they are listed, not judged"

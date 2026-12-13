@@ -157,7 +157,8 @@ def is_mcp_server(root: Path) -> bool:
         except (OSError, json.JSONDecodeError):
             data = {}
         deps = {**(data.get("dependencies") or {}), **(data.get("devDependencies") or {})}
-        if any(m in deps for m in MCP_MARKERS_JS):
+        if any(m in deps for m in MCP_MARKERS_JS) or any(d.startswith("@modelcontextprotocol/") for d in deps) \
+                or "mcpName" in data:
             return True
     for name in ("pyproject.toml", "requirements.txt"):
         f = root / name

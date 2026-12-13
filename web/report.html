@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report</title></head><body><pre id="o">Loading...</pre>
+<script>
+const id=location.pathname.split('/').pop();
+async function tick(){const r=await fetch('/api/scan/'+id);const j=await r.json();document.getElementById('o').textContent=JSON.stringify(j,null,2);
+if(j.status==='queued'||j.status==='running')setTimeout(tick,1500)}tick();
+</script></body></html>

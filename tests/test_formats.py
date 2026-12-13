@@ -70,3 +70,36 @@ def test_plain_repo_only_with_any_repo():
         load_pack(FX / "plain-repo")
     s = verify_pack(load_pack(FX / "plain-repo", any_repo=True)).skills[0]
     assert s.kind == "repo" and s.observed == {"external_api"} and not s.mismatch
+
+
+def _whole(tmp_path, files):
+    for rel, text in files.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+    return verify_pack(load_pack(tmp_path, any_repo=True)).skills[0]
+
+
+def test_new_mcp_sdk_packages_are_detected(tmp_path):
+    s = _whole(tmp_path, {"package.json": '{"dependencies": {"@modelcontextprotocol/server": "^2"}}',
+                          "index.js": "console.log(1)\n"})
+    assert s.kind == "mcp-server"
+
+
+def test_comment_and_identifier_urls_are_not_network(tmp_path):
+    s = _whole(tmp_path, {"a.ts": '// see https://example.com/spec\n'
+                                  'const D = "https://json-schema.org/draft/2020-12/schema";\n'
+                                  '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
+                          "package.json": '{"homepage": "https://example.com"}'})
+    assert s.observed == set()
+
+
+def test_test_files_are_skipped_in_whole_repo_scans(tmp_path):
+    s = _whole(tmp_path, {"src/app.py": "x = 1\n",
+                          "tests/test_tls.py": "key = ec.generate_private_key(ec.SECP256R1())\n"})
+    assert s.observed == set()
+
+
+def test_real_call_still_counts(tmp_path):
+    s = _whole(tmp_path, {"src/app.js": 'await fetch("https://api.example.org/v1", {method: "POST"})\n'})
+    assert "writes_external_host" in s.observed

@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scan</title></head>
+<body><h1>Scan a skill, plugin or MCP server</h1>
+<form id="f"><input id="u" placeholder="github.com/owner/repo" size="50"><button>Scan</button></form><p id="m"></p>
+<script>
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();const m=document.getElementById('m');m.textContent='Starting...';
+const r=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:document.getElementById('u').value})});
+const j=await r.json(); if(!r.ok){m.textContent=j.error;return} location.href='/r/'+j.id;}
+</script></body></html>
