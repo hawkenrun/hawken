@@ -1,9 +1,23 @@
 # Changelog
 
-All notable changes to juki are recorded here. The format follows
+All notable changes to Hawken (and juki before it) are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+
+## 1.2.1
+
+Fixes from a full audit against real plugins, marketplaces, MCP servers and Aeon packs.
+
+- Symlinks that point outside the repository are no longer followed.
+- Reads custom component paths in `plugin.json` and plugin marketplaces
+  (`marketplace.json`); units that share a folder are scanned once.
+- Frontmatter with a UTF-8 BOM is parsed.
+- Files over 1 MB outside Aeon packs are listed as skipped instead of silently ignored.
+- `skills-pack.json` may be a bare list and may use `skill` or `name` for the slug.
+- The CLI falls back to a whole-repo scan when no known format is found.
+- GitHub links with `?tab=`, `#readme` or `/blob/` are accepted; owner or branch
+  names starting with `-` are refused.
 
 ## 1.2.0 — Hawken
 
